@@ -5,6 +5,12 @@ Repository-wide instructions for coding agents. Codex reads only the first
 situational procedure in `.agents/shared/` behind a pointer that names its
 trigger.
 
+## Prune
+
+This fork is Prune Desktop. Read `docs/prune-decisions.md` before product changes.
+Translate every new `lng_prune_*` string into all Telegram languages at once, in
+`Telegram/Resources/langs/prune_translations.json`.
+
 ## AI Tasks
 
 "Task" always means one work record in the sibling `ai-tdesktop` repository,
