@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "lang/lang_instance.h"
 
+#include "lang/lang_branding.h"
 #include "core/application.h"
 #include "storage/serialize_common.h"
 #include "storage/localstorage.h"
@@ -32,7 +33,7 @@ std::vector<QString> PrepareDefaultValues() {
 	auto result = std::vector<QString>();
 	result.reserve(kKeysCount);
 	for (auto i = 0; i != kKeysCount; ++i) {
-		result.emplace_back(GetOriginalValue(ushort(i)));
+		result.emplace_back(BrandedOriginalValue(ushort(i)));
 	}
 	return result;
 }
@@ -205,9 +206,12 @@ void ParseKeyValue(
 		Save &&save) {
 	const auto index = GetKeyIndex(QLatin1String(key));
 	if (index != kKeysCount) {
+		if (IgnoreCloudValue(index)) {
+			return;
+		}
 		ValueParser parser(key, index, value);
 		if (parser.parse()) {
-			save(index, parser.takeResult());
+			save(index, ApplyBranding(index, parser.takeResult()));
 		}
 	} else if (!key.startsWith("cloud_")) {
 		DEBUG_LOG(("Lang Warning: Unknown key '%1'"
@@ -297,7 +301,7 @@ void Instance::reset(const Language &data) {
 	_version = 0;
 	_nonDefaultValues.clear();
 	for (auto i = 0, count = int(_values.size()); i != count; ++i) {
-		_values[i] = GetOriginalValue(ushort(i));
+		_values[i] = BrandedOriginalValue(ushort(i));
 	}
 	ranges::fill(_nonDefaultSet, 0);
 	updateChoosingStickerReplacement();
@@ -773,10 +777,10 @@ void Instance::resetValue(const QByteArray &key) {
 				? _base->getNonDefaultValue(key)
 				: QString();
 			_values[keyIndex] = !base.isEmpty()
-				? base
-				: GetOriginalValue(keyIndex);
+				? ApplyBranding(keyIndex, base)
+				: BrandedOriginalValue(keyIndex);
 		} else if (!_derived->_nonDefaultSet[keyIndex]) {
-			_derived->_values[keyIndex] = GetOriginalValue(keyIndex);
+			_derived->_values[keyIndex] = BrandedOriginalValue(keyIndex);
 		}
 		if (keyIndex == tr::lng_send_action_choose_sticker.base
 			|| keyIndex == tr::lng_user_action_choose_sticker.base) {

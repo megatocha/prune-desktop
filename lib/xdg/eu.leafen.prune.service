@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=eu.leafen.prune
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/Prune

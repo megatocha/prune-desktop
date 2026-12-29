@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "lang/lang_cloud_manager.h"
 
+#include "lang/lang_branding.h"
 #include "lang/lang_instance.h"
 #include "lang/lang_file_parser.h"
 #include "lang/lang_text_entity.h"
@@ -495,7 +496,7 @@ void CloudManager::switchToLanguage(const Language &data) {
 			const auto getValue = [&](ushort key) {
 				auto it = values.find(key);
 				return (it == values.cend())
-					? GetOriginalValue(key)
+					? BrandedOriginalValue(key)
 					: it->second;
 			};
 			const auto text = tr::lng_sure_save_language(tr::now)
@@ -539,7 +540,7 @@ void CloudManager::performSwitchToCustom() {
 				const auto getValue = [&](ushort key) {
 					const auto it = values.find(key);
 					return (it == values.cend())
-						? GetOriginalValue(key)
+						? BrandedOriginalValue(key)
 						: it.value();
 				};
 				const auto text = tr::lng_sure_save_language(tr::now)

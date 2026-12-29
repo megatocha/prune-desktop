@@ -8,6 +8,10 @@ cmake_minimum_required(VERSION 3.25...3.31)
 
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
+# The updater and the crash reporter talk to the official Telegram servers.
+set(DESKTOP_APP_DISABLE_AUTOUPDATE ON CACHE BOOL "Disable autoupdate.")
+set(DESKTOP_APP_DISABLE_CRASH_REPORTS ON CACHE BOOL "Disable crash report generation.")
+
 include(cmake/validate_special_target.cmake)
 include(cmake/version.cmake)
 desktop_app_parse_version(Telegram/build/version)
@@ -19,8 +23,8 @@ endif()
 project(Telegram
     LANGUAGES C CXX
     VERSION ${desktop_app_version_cmake}
-    DESCRIPTION "Official Telegram Desktop messenger"
-    HOMEPAGE_URL "https://desktop.telegram.org"
+    DESCRIPTION "Prune Desktop, an unofficial Telegram client"
+    HOMEPAGE_URL "https://github.com/megatocha/prune-desktop"
 )
 
 if (APPLE)
