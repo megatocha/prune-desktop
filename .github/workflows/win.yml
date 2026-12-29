@@ -18,7 +18,8 @@ jobs:
     strategy:
       matrix:
         arch: ["${{ inputs.arch }}"]
-        generator: [""]
+        # The Visual Studio generator runs out of memory on the free runner.
+        generator: ["Ninja Multi-Config"]
 
     env:
       UPLOAD_ARTIFACT: "true"
@@ -145,7 +146,6 @@ jobs:
           if [ -n "${{ matrix.generator }}" ]; then
             GENERATOR="-G \"${{ matrix.generator }}\""
             echo "Generator from matrix: $GENERATOR"
-            ARTIFACT_NAME="${ARTIFACT_NAME} ${{ matrix.generator }}"
           fi
           echo "TDESKTOP_BUILD_GENERATOR=$GENERATOR" >> $GITHUB_ENV
 
@@ -203,8 +203,7 @@ jobs:
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON ^
           %TDESKTOP_BUILD_DEFINE%
 
-          rem Four compilers at once run out of memory on the free runner.
-          cmake --build ..\out --config Debug --parallel -- /p:CL_MPCount=2
+          cmake --build ..\out --config Debug --parallel
 
       - name: Move artifact.
         if: (env.UPLOAD_ARTIFACT == 'true') || (github.ref == 'refs/heads/nightly')
