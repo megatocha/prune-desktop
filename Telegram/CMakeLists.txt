@@ -822,6 +822,8 @@ PRIVATE
     data/data_abstract_sparse_ids.h
     data/data_abstract_structure.cpp
     data/data_abstract_structure.h
+    data/data_additional_features.cpp
+    data/data_additional_features.h
     data/data_ai_compose_tones.cpp
     data/data_ai_compose_tones.h
     data/data_audio_msg_id.cpp
@@ -2185,6 +2187,8 @@ PRIVATE
     settings/cloud_password/settings_cloud_password_validate_icon.h
     settings/sections/settings_active_sessions.cpp
     settings/sections/settings_active_sessions.h
+    settings/sections/settings_additional_features.cpp
+    settings/sections/settings_additional_features.h
     settings/sections/settings_advanced.cpp
     settings/sections/settings_advanced.h
     settings/sections/settings_chat.cpp

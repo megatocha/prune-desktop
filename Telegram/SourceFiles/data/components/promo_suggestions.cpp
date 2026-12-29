@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/unixtime.h"
 #include "core/application.h"
 #include "core/core_settings.h"
+#include "data/data_additional_features.h"
 #include "data/data_changes.h"
 #include "data/data_histories.h"
 #include "data/data_session.h"
@@ -136,7 +137,8 @@ void PromoSuggestions::refreshTopPromotion() {
 					|= _dismissedSuggestions.emplace(qs(suggestion)).second;
 			}
 
-			if (const auto peer = data.vpeer()) {
+			const auto hidden = data.is_proxy() && !ProxySponsorShown();
+			if (const auto peer = data.vpeer(); peer && !hidden) {
 				const auto peerId = peerFromMTP(*peer);
 				const auto history = _session->data().history(peerId);
 				setTopPromoted(

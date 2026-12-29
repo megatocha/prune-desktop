@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
 #include "core/click_handler_types.h"
+#include "data/data_additional_features.h"
 #include "data/data_document.h"
 #include "data/data_file_origin.h"
 #include "data/data_media_preload.h"
@@ -112,7 +113,7 @@ void SponsoredMessages::clearOldRequests() {
 
 SponsoredMessages::AppendResult SponsoredMessages::append(
 		not_null<History*> history) {
-	if (isTopBarFor(history)) {
+	if (!canHaveFor(history) || isTopBarFor(history)) {
 		return SponsoredMessages::AppendResult::None;
 	}
 	const auto it = _data.find(history);
@@ -283,6 +284,9 @@ auto SponsoredMessages::injectState(not_null<History*> history)
 HistoryItem *SponsoredMessages::injectItem(
 		not_null<History*> history,
 		not_null<HistoryItem*> after) {
+	if (!canHaveFor(history)) {
+		return nullptr;
+	}
 	const auto it = _data.find(history);
 	if (it == end(_data)) {
 		return nullptr;
@@ -313,7 +317,9 @@ HistoryItem *SponsoredMessages::injectItem(
 }
 
 bool SponsoredMessages::canHaveFor(not_null<History*> history) const {
-	if (history->peer->isChannel()) {
+	if (!AdsShown()) {
+		return false;
+	} else if (history->peer->isChannel()) {
 		return true;
 	} else if (const auto user = history->peer->asUser()) {
 		return user->isBot();
@@ -322,7 +328,8 @@ bool SponsoredMessages::canHaveFor(not_null<History*> history) const {
 }
 
 bool SponsoredMessages::canHaveFor(not_null<HistoryItem*> item) const {
-	return item->history()->peer->isBroadcast()
+	return AdsShown()
+		&& item->history()->peer->isBroadcast()
 		&& item->isRegular();
 }
 
@@ -923,6 +930,9 @@ SponsoredReportAction SponsoredMessages::createReportCallback(
 
 SponsoredMessages::State SponsoredMessages::state(
 		not_null<History*> history) const {
+	if (!canHaveFor(history)) {
+		return State::None;
+	}
 	const auto it = _data.find(history);
 	return (it != end(_data) && TooEarlyForRequest(it->second.received))
 		? it->second.state
@@ -930,7 +940,7 @@ SponsoredMessages::State SponsoredMessages::state(
 }
 
 bool SponsoredMessages::hasUnshownFor(not_null<History*> history) const {
-	if (isTopBarFor(history)) {
+	if (!canHaveFor(history) || isTopBarFor(history)) {
 		return false;
 	}
 	const auto it = _data.find(history);

@@ -122,6 +122,7 @@ private:
 		const QString &absolutePath,
 		const QString &relativePath,
 		const QByteArray &content);
+	void applyOwnTranslations();
 	void updatePluralRules();
 	void updateChoosingStickerReplacement();
 

@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_single_message_search.h"
 #include "apiwrap.h"
+#include "data/data_additional_features.h"
 #include "data/data_session.h"
 #include "dialogs/ui/chat_search_in.h" // IsHashOrCashtagSearchQuery
 #include "main/main_session.h"
@@ -55,7 +56,8 @@ void PeerSearch::request(
 	cache.requested = true;
 	cache.result.query = _query;
 	if (_type != Type::WithSponsored
-		|| _query.size() < kMinSponsoredQueryLength) {
+		|| _query.size() < kMinSponsoredQueryLength
+		|| !Data::AdsShown()) {
 		cache.sponsoredReady = true;
 	} else {
 		requestSponsored();
@@ -161,6 +163,9 @@ void PeerSearch::finishSponsored(
 
 void PeerSearch::finish(PeerSearchResult result) {
 	if (const auto onstack = base::take(_callback)) {
+		if (!Data::AdsShown()) {
+			result.sponsored.clear();
+		}
 		onstack(std::move(result));
 	}
 }

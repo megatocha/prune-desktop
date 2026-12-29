@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "core/application.h"
 #include "data/components/sponsored_messages.h"
+#include "data/data_additional_features.h"
 #include "data/data_channel.h"
 #include "data/data_histories.h"
 #include "data/data_peer_values.h"
@@ -353,6 +354,9 @@ void NewsFeed::requestForYou(int limit) {
 
 void NewsFeed::requestAds(Fn<void(Data::SponsoredForNews&&)> done) {
 	if (_adsRequestId || _adsFinished || !_query.isEmpty()) {
+		return;
+	} else if (!Data::AdsShown()) {
+		_adsFinished = true;
 		return;
 	}
 	using Flag = MTPfeed_getSponsoredMessages::Flag;

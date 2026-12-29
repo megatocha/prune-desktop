@@ -10,6 +10,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/flat_set.h"
 #include "lang/lang_keys.h"
 
+#include <QtCore/QFile>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+
 namespace Lang {
 namespace {
 
@@ -58,6 +62,20 @@ namespace {
 	return keys.contains(key);
 }
 
+[[nodiscard]] QString FindTranslation(
+		const QJsonObject &translations,
+		const QString &language) {
+	auto parts = language.toLower().replace('_', '-').split('-');
+	while (!parts.isEmpty()) {
+		const auto value = translations.value(parts.join('-')).toString();
+		if (!value.isEmpty()) {
+			return value;
+		}
+		parts.removeLast();
+	}
+	return QString();
+}
+
 } // namespace
 
 bool IgnoreCloudValue(ushort key) {
@@ -75,6 +93,26 @@ QString ApplyBranding(ushort key, QString value) {
 
 QString BrandedOriginalValue(ushort key) {
 	return ApplyBranding(key, GetOriginalValue(key));
+}
+
+std::vector<OwnTranslation> OwnTranslations(const QStringList &languages) {
+	auto file = QFile(u":/langs/prune_translations.json"_q);
+	if (!file.open(QIODevice::ReadOnly)) {
+		return {};
+	}
+	auto result = std::vector<OwnTranslation>();
+	const auto keys = QJsonDocument::fromJson(file.readAll()).object();
+	for (auto i = keys.begin(); i != keys.end(); ++i) {
+		const auto translations = i.value()[u"translations"_q].toObject();
+		for (const auto &language : languages) {
+			const auto value = FindTranslation(translations, language);
+			if (!value.isEmpty()) {
+				result.push_back({ i.key().toUtf8(), value.toUtf8() });
+				break;
+			}
+		}
+	}
+	return result;
 }
 
 } // namespace Lang

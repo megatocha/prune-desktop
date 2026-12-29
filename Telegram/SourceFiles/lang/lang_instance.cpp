@@ -303,6 +303,7 @@ void Instance::reset(const Language &data) {
 	for (auto i = 0, count = int(_values.size()); i != count; ++i) {
 		_values[i] = BrandedOriginalValue(ushort(i));
 	}
+	applyOwnTranslations();
 	ranges::fill(_nonDefaultSet, 0);
 	updateChoosingStickerReplacement();
 
@@ -551,6 +552,7 @@ void Instance::fillFromSerialized(
 	}
 	updatePluralRules();
 	updateChoosingStickerReplacement();
+	applyOwnTranslations();
 
 	_idChanges.fire_copy(_id);
 }
@@ -752,6 +754,23 @@ void Instance::applyValue(const QByteArray &key, const QByteArray &value) {
 			}
 		}
 	});
+}
+
+void Instance::applyOwnTranslations() {
+	for (const auto &translation : OwnTranslations({
+		_id,
+		baseId(),
+		_pluralId,
+	})) {
+		const auto index = GetKeyIndex(QLatin1String(translation.key));
+		if (index == kKeysCount) {
+			continue;
+		}
+		auto parser = ValueParser(translation.key, index, translation.value);
+		if (parser.parse()) {
+			_values[index] = parser.takeResult();
+		}
+	}
 }
 
 void Instance::updatePluralRules() {

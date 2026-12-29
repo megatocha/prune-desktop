@@ -13,4 +13,11 @@ namespace Lang {
 [[nodiscard]] QString ApplyBranding(ushort key, QString value);
 [[nodiscard]] QString BrandedOriginalValue(ushort key);
 
+struct OwnTranslation {
+	QByteArray key;
+	QByteArray value;
+};
+[[nodiscard]] std::vector<OwnTranslation> OwnTranslations(
+	const QStringList &languages);
+
 } // namespace Lang
