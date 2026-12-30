@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "base/call_delayed.h"
 #include "boxes/peers/edit_peer_common.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/tabbed_panel.h"
 #include "chat_helpers/tabbed_selector.h"
@@ -494,9 +495,7 @@ void Controller::setupNotesField() {
 		if (info
 			&& info->setType == Data::StickersType::Emoji
 			&& !_window->session().premium()) {
-			ShowPremiumPreviewBox(
-				_window,
-				PremiumFeature::AnimatedEmoji);
+			ShowPremiumHint(_window->uiShow(), PremiumFeature::AnimatedEmoji);
 		} else {
 			Data::InsertCustomEmoji(_notesField, data.document);
 		}

@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_chat_participants.h"
 #include "apiwrap.h"
 #include "boxes/peer_list_box.h"
+#include "boxes/premium_hint.h"
 #include "data/data_channel.h"
 #include "data/data_peer_values.h"
 #include "data/data_premium_limits.h"
@@ -158,7 +159,7 @@ void ListController::setupUnlock() {
 	button->setTextTransform(Ui::RoundButtonTextTransform::ToUpper);
 	button->setClickedCallback([=] {
 		const auto window = _controller->parentController();
-		::Settings::ShowPremium(window, u"similar_channels"_q);
+		ShowPremiumHint(window->uiShow(), u"similar_channels"_q);
 	});
 
 	const auto upto = Data::PremiumLimits(

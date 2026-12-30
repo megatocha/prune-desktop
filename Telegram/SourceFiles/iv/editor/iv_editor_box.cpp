@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/weak_qptr.h"
 #include "boxes/compose_ai_box.h"
 #include "boxes/create_ai_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/compose/compose_show.h"
 #include "chat_helpers/tabbed_selector.h"
@@ -2108,9 +2109,7 @@ void WindowHost::Impl::setupEmojiColumn(const ShowWindowDescriptor &descriptor) 
 				descriptor.session,
 				descriptor.peer,
 				document)) {
-			ShowPremiumPreviewBox(
-				_show,
-				PremiumFeature::AnimatedEmoji);
+			ShowPremiumHint(_show, PremiumFeature::AnimatedEmoji);
 		} else if (_editor) {
 			_editor->insertCustomEmoji(document);
 		}

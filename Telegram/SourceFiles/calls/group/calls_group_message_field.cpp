@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "calls/group/calls_group_message_field.h"
 
 #include "base/event_filter.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "calls/group/calls_group_messages.h"
 #include "chat_helpers/compose/compose_show.h"
@@ -204,9 +205,7 @@ void ReactionPanel::create() {
 	_selector->chosen(
 	) | rpl::on_next([=](Chosen reaction) {
 		if (reaction.id.custom() && !_show->session().premium()) {
-			ShowPremiumPreviewBox(
-				_show,
-				PremiumFeature::AnimatedEmoji);
+			ShowPremiumHint(_show, PremiumFeature::AnimatedEmoji);
 		} else {
 			hide();
 			// Fire last: a consumer may synchronously destroy the
@@ -464,9 +463,7 @@ void MessageField::createControls(PeerData *peer) {
 		if (info
 			&& info->setType == Data::StickersType::Emoji
 			&& !_show->session().premium()) {
-			ShowPremiumPreviewBox(
-				_show,
-				PremiumFeature::AnimatedEmoji);
+			ShowPremiumHint(_show, PremiumFeature::AnimatedEmoji);
 		} else {
 			Data::InsertCustomEmoji(_field, data.document);
 		}

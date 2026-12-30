@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_editing.h"
 #include "base/event_filter.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/compose/compose_show.h"
 #include "chat_helpers/emoji_pack_source.h"
@@ -110,7 +111,7 @@ void SetupCaptionFieldInBox(
 			&& info->setType == Data::StickersType::Emoji
 			&& !allowWithoutPremium(data.document)
 			&& !controller->session().premium()) {
-			ShowPremiumPreviewBox(controller, premiumFeature);
+			ShowPremiumHint(controller->uiShow(), premiumFeature);
 		} else {
 			ChatHelpers::InsertEmojiFromPicker(field, data);
 		}

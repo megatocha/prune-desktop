@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/filters/edit_filter_chats_list.h"
 #include "boxes/filters/edit_filter_chats_preview.h"
 #include "boxes/filters/edit_filter_links.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/emoji_suggestions_widget.h"
@@ -145,7 +146,7 @@ void EditExceptions(
 		session
 	).dialogFiltersChatsCurrent();
 	const auto showLimitReached = [=] {
-		window->show(Box(FilterChatsLimitBox, session, limit, include));
+		ShowFilterChatsLimit(window, limit, include);
 	};
 	auto controller = std::make_unique<EditFilterChatsListController>(
 		session,
@@ -722,9 +723,7 @@ void EditFilterBox(
 		if (info
 			&& info->setType == Data::StickersType::Emoji
 			&& !window->session().premium()) {
-			ShowPremiumPreviewBox(
-				window,
-				PremiumFeature::AnimatedEmoji);
+			ShowPremiumHint(window->uiShow(), PremiumFeature::AnimatedEmoji);
 		} else {
 			Data::InsertCustomEmoji(name, data.document);
 		}
@@ -993,7 +992,7 @@ void EditFilterBox(
 			});
 			if (!session->premium()) {
 				button->setClickedCallback([w = window] {
-					ShowPremiumPreviewToBuy(w, PremiumFeature::FilterTags);
+					ShowPremiumHint(w->uiShow(), PremiumFeature::FilterTags);
 				});
 			}
 		}
@@ -1124,9 +1123,9 @@ void EditFilterBox(
 			}), crl::guard(box, [=](QString error) {
 				const auto session = &window->session();
 				if (error == u"CHATLISTS_TOO_MUCH"_q) {
-					window->show(Box(ShareableFiltersLimitBox, session));
+					ShowShareableFiltersLimit(window);
 				} else if (error == u"INVITES_TOO_MUCH"_q) {
-					window->show(Box(FilterLinksLimitBox, session));
+					ShowFilterLinksLimit(window);
 				} else if (error == u"CHANNELS_TOO_MUCH"_q) {
 					window->show(Box(ChannelsLimitBox, session));
 				} else if (error == u"USER_CHANNELS_TOO_MUCH"_q) {

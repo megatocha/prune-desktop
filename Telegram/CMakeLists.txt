@@ -438,6 +438,8 @@ PRIVATE
     boxes/phone_banned_box.h
     boxes/pin_messages_box.cpp
     boxes/pin_messages_box.h
+    boxes/premium_hint.cpp
+    boxes/premium_hint.h
     boxes/premium_limits_box.cpp
     boxes/premium_limits_box.h
     boxes/premium_story_limits_box.cpp

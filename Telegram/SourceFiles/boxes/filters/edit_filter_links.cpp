@@ -109,9 +109,9 @@ void ShowSaveError(
 		QString error) {
 	const auto session = &window->session();
 	if (error == u"CHATLISTS_TOO_MUCH"_q) {
-		window->show(Box(ShareableFiltersLimitBox, session));
+		ShowShareableFiltersLimit(window);
 	} else if (error == u"INVITES_TOO_MUCH"_q) {
-		window->show(Box(FilterLinksLimitBox, session));
+		ShowFilterLinksLimit(window);
 	} else if (error == u"CHANNELS_TOO_MUCH"_q) {
 		window->show(Box(ChannelsLimitBox, session));
 	} else if (error == u"USER_CHANNELS_TOO_MUCH"_q) {

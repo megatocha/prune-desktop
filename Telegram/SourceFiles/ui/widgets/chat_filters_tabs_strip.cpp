@@ -376,7 +376,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 	};
 
 	slider->lockedClicked() | rpl::on_next([=] {
-		controller->show(Box(FiltersLimitBox, session, std::nullopt));
+		ShowFiltersLimit(controller, std::nullopt);
 	}, slider->lifetime());
 
 	const auto rebuild = [=] {

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/section_widget.h"
 
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "core/application.h"
 #include "data/data_changes.h"
@@ -628,7 +629,10 @@ bool ShowSendPremiumError(
 		|| document->session().premium()) {
 		return false;
 	}
-	ShowStickerPreviewBox(std::move(show), document);
+	ShowPremiumHint({
+		.show = show,
+		.more = [=] { ShowStickerPreviewBox(show, document); },
+	});
 	return true;
 }
 
@@ -649,7 +653,7 @@ bool ShowReactPremiumError(
 		if (controller->session().premium()) {
 			return false;
 		}
-		ShowPremiumPreviewBox(controller, PremiumFeature::TagsForMessages);
+		ShowPremiumHint(controller->uiShow(), PremiumFeature::TagsForMessages);
 		return true;
 	} else if (!item->canReact()) {
 		ShowReactRestrictionToast(controller);
@@ -664,7 +668,7 @@ bool ShowReactPremiumError(
 	} else if (!id.custom()) {
 		return false;
 	}
-	ShowPremiumPreviewBox(controller, PremiumFeature::InfiniteReactions);
+	ShowPremiumHint(controller->uiShow(), PremiumFeature::InfiniteReactions);
 	return true;
 }
 

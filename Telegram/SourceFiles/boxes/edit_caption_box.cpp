@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "base/event_filter.h"
 #include "boxes/message_video_edit.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/send_files_box.h"
@@ -1078,9 +1079,7 @@ void EditCaptionBox::setupEmojiPanel() {
 		if (info
 			&& info->setType == Data::StickersType::Emoji
 			&& !_controller->session().premium()) {
-			ShowPremiumPreviewBox(
-				_controller,
-				PremiumFeature::AnimatedEmoji);
+			ShowPremiumHint(_controller->uiShow(), PremiumFeature::AnimatedEmoji);
 		} else {
 			Data::InsertCustomEmoji(_field.get(), data.document);
 		}

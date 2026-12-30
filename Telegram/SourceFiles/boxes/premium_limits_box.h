@@ -22,6 +22,7 @@ class Session;
 } // namespace Main
 
 namespace Window {
+class SessionController;
 class SessionNavigation;
 } // namespace Window
 
@@ -81,5 +82,27 @@ void FileSizeLimitBox(
 void AccountsLimitBox(
 	not_null<Ui::GenericBox*> box,
 	not_null<Main::Session*> session);
+
+// Hints for those without Premium, boxes for others.
+void ShowPinsLimit(
+	not_null<Window::SessionController*> controller);
+void ShowFolderPinsLimit(
+	not_null<Window::SessionController*> controller);
+void ShowFilterPinsLimit(
+	not_null<Window::SessionController*> controller,
+	FilterId filterId);
+void ShowSublistsPinsLimit(
+	not_null<Window::SessionController*> controller);
+void ShowFiltersLimit(
+	not_null<Window::SessionController*> controller,
+	std::optional<int> filtersCountOverride);
+void ShowFilterChatsLimit(
+	not_null<Window::SessionController*> controller,
+	int currentCount,
+	bool include);
+void ShowFilterLinksLimit(
+	not_null<Window::SessionController*> controller);
+void ShowShareableFiltersLimit(
+	not_null<Window::SessionController*> controller);
 
 [[nodiscard]] QString LimitsPremiumRef(const QString &addition);

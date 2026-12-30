@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_transcribes.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/stickers_emoji_pack.h"
 #include "core/application.h"
@@ -3035,8 +3036,8 @@ void Element::refreshReactions() {
 						const auto tag = Data::SearchTagToQuery(id);
 						HashtagClickHandler(tag).onClick(context);
 					} else if (controller) {
-						ShowPremiumPreviewBox(
-							controller,
+						ShowPremiumHint(
+							controller->uiShow(),
 							PremiumFeature::TagsForMessages);
 					}
 					return;

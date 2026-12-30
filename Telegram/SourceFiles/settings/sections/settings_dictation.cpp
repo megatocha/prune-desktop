@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_dictation.h"
 
 #include "boxes/edit_privacy_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/compose/compose_show.h"
 #include "core/application.h"
@@ -576,7 +577,7 @@ void AddVoiceMethod(
 		raw->setValue(effective());
 	};
 	const auto showPremium = [=] {
-		ShowPremiumPreviewBox(show, PremiumFeature::VoiceToText);
+		ShowPremiumHint(show, PremiumFeature::VoiceToText);
 	};
 	raw->setChangedCallback([=](int value) {
 		if (value == effective()) {

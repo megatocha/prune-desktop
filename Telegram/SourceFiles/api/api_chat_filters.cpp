@@ -675,9 +675,9 @@ void ShowImportError(
 	if (error == u"CHANNELS_TOO_MUCH"_q) {
 		window->show(Box(ChannelsLimitBox, session));
 	} else if (error == u"FILTER_INCLUDE_TOO_MUCH"_q) {
-		window->show(Box(FilterChatsLimitBox, session, count, true));
+		ShowFilterChatsLimit(window, count, true);
 	} else if (error == u"CHATLISTS_TOO_MUCH"_q) {
-		window->show(Box(ShareableFiltersLimitBox, session));
+		ShowShareableFiltersLimit(window);
 	} else {
 		window->showToast((error == u"INVITE_SLUG_EXPIRED"_q)
 			? tr::lng_group_invite_bad_link(tr::now)

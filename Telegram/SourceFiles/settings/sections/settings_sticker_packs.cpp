@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "base/algorithm.h"
 #include "base/unixtime.h"
+#include "boxes/premium_hint.h"
 #include "boxes/share_box.h"
 #include "boxes/sticker_set_box.h"
 #include "chat_helpers/compose/compose_show.h"
@@ -1197,7 +1198,7 @@ void PackList::addPack(uint64 id) {
 			showPack(id);
 			return;
 		} else if (set->stickers.front()->isPremiumEmoji()) {
-			ShowPremium(_controller, u"animated_emoji"_q);
+			ShowPremiumHint(_controller->uiShow(), u"animated_emoji"_q);
 			return;
 		}
 	}

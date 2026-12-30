@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "base/random.h"
 #include "base/unixtime.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/stickers_lottie.h"
 #include "core/click_handler_types.h"
@@ -863,9 +864,7 @@ void AboutView::make(Data::ChatIntro data, bool preview) {
 			if (controller->session().premium()) {
 				controller->showSettings(Settings::ChatIntroId());
 			} else {
-				ShowPremiumPreviewBox(
-					controller->uiShow(),
-					PremiumFeature::ChatIntro);
+				ShowPremiumHint(controller->uiShow(), PremiumFeature::ChatIntro);
 			}
 		}
 	};

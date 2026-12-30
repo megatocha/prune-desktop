@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/edit_caption_box.h"
 #include "boxes/message_video_edit.h"
 #include "boxes/moderate_messages_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/send_credits_box.h"
@@ -2143,8 +2144,8 @@ void HistoryWidget::initFieldAutocomplete() {
 		if (shortcut.isEmpty()) {
 			controller()->showSettings(Settings::QuickRepliesId());
 		} else if (!_peer->session().premium()) {
-			ShowPremiumPreviewToBuy(
-				controller(),
+			ShowPremiumHintAtTop(
+				controller()->uiShow(),
 				PremiumFeature::QuickReplies);
 		} else if (shortcutId) {
 			session().api().sendShortcutMessages(_peer, shortcutId);
@@ -2701,7 +2702,10 @@ void HistoryWidget::fileChosen(ChatHelpers::FileChosen &&data) {
 				|| !Data::AllowEmojiWithoutPremium(
 					_peer,
 					data.document))) {
-			showPremiumToast(data.document);
+			ShowPremiumHint(
+				controller()->uiShow(),
+				PremiumFeature::AnimatedEmoji,
+				data.messageSendingFrom.globalStartGeometry);
 		} else if (!_field->isHidden()) {
 			ChatHelpers::InsertEmojiFromPicker(_field.data(), data);
 		}

@@ -299,7 +299,7 @@ void AddCreateFilterAction(
 			const auto limits = Data::PremiumLimits(session);
 			const auto max = limits.dialogFiltersChatsCurrent();
 			if (chats.size() > max) {
-				strong->show(Box(FilterChatsLimitBox, session, max, true));
+				ShowFilterChatsLimit(strong, max, true);
 				return;
 			}
 			auto filter = Data::ChatFilter({}, {}, {}, {}, {}, chats, {}, {});
@@ -367,7 +367,7 @@ bool ChangeSelectedChats(
 	}
 	const auto limits = Data::PremiumLimits(session);
 	if (i - list.begin() > limits.dialogFiltersCurrent()) {
-		controller->show(Box(FiltersLimitBox, session, std::nullopt));
+		ShowFiltersLimit(controller, std::nullopt);
 		return false;
 	}
 	const auto limit = session->data().pinnedChatsLimit(id);
@@ -384,7 +384,7 @@ bool ChangeSelectedChats(
 	const auto filter = ChangedFilter(was, change, add);
 	const auto &entries = add ? filter.always() : filter.never();
 	if (entries.size() > limit) {
-		controller->show(Box(FilterChatsLimitBox, session, limit, add));
+		ShowFilterChatsLimit(controller, limit, add);
 		return false;
 	}
 	using Flag = Data::ChatFilter::Flag;
@@ -525,11 +525,7 @@ void FillChooseFilterMenu(
 			const auto r = validator.limitReached(id, toAdd);
 			if (r.reached) {
 				menu->hideMenu();
-				controller->show(Box(
-					FilterChatsLimitBox,
-					&controller->session(),
-					r.count,
-					toAdd));
+				ShowFilterChatsLimit(controller, r.count, toAdd);
 				return;
 			} else if (toAdd ? validator.canAdd() : validator.canRemove(id)) {
 				*suppressClose = true;

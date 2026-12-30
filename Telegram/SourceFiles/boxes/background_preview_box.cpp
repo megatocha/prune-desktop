@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "base/unixtime.h"
 #include "boxes/peers/edit_peer_color_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
@@ -774,9 +775,7 @@ void BackgroundPreviewBox::applyForPeer() {
 		if (_forPeer->session().premium()) {
 			applyForPeer(true);
 		} else {
-			ShowPremiumPreviewBox(
-				_controller->uiShow(),
-				PremiumFeature::Wallpapers);
+			ShowPremiumHint(_controller->uiShow(), PremiumFeature::Wallpapers);
 		}
 	});
 	const auto cancel = CreateChild<RoundButton>(

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/business/settings_quick_replies.h"
 
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "core/application.h"
 #include "data/business/data_shortcut_messages.h"
@@ -97,8 +98,8 @@ void QuickReplies::setupContent(
 
 			add->setClickedCallback([=] {
 				if (!controller->session().premium()) {
-					ShowPremiumPreviewToBuy(
-						controller,
+					ShowPremiumHint(
+						controller->uiShow(),
 						PremiumFeature::QuickReplies);
 					return;
 				}

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "menu/menu_sponsored.h"
 
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/compose/compose_show.h"
 #include "core/ui_integration.h" // TextContext
@@ -450,7 +451,7 @@ void ShowReportSponsoredBox(
 					});
 				} break;
 				case Data::SponsoredReportResult::FinalStep::Premium: {
-					ShowPremiumPreviewBox(show, PremiumFeature::NoAds);
+					ShowPremiumHint(show, PremiumFeature::NoAds);
 				} break;
 				}
 				show->hideLayer();
@@ -562,7 +563,7 @@ void FillSponsored(
 			using Result = Data::SponsoredReportResult;
 			report.callback(Result::Id("-1"), [](const auto &) {});
 		} else {
-			ShowPremiumPreviewBox(show, PremiumFeature::NoAds);
+			ShowPremiumHint(show, PremiumFeature::NoAds);
 		}
 	}, (dark ? &st::mediaMenuIconCancel : &st::menuIconCancel));
 }

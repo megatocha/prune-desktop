@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_peer_photo.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/tabbed_panel.h"
 #include "chat_helpers/tabbed_selector.h"
@@ -317,7 +318,7 @@ bool EmojiStatusPanel::filter(
 		not_null<Window::SessionController*> controller,
 		EmojiStatusId chosenId) const {
 	if (chosenId && !controller->session().premium()) {
-		ShowPremiumPreviewBox(controller, PremiumFeature::EmojiStatus);
+		ShowPremiumHint(controller->uiShow(), PremiumFeature::EmojiStatus);
 		return false;
 	}
 	return true;

@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/peers/edit_peer_invite_link.h"
 #include "boxes/peers/edit_peer_invite_links.h"
 #include "boxes/peer_list_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/emoji_suggestions_widget.h"
 #include "chat_helpers/message_field.h"
@@ -747,9 +748,7 @@ void ChatLinks::setupContent(
 
 	add->entity()->setClickedCallback([=] {
 		if (!controller->session().premium()) {
-			ShowPremiumPreviewToBuy(
-				controller,
-				PremiumFeature::ChatLinks);
+			ShowPremiumHint(controller->uiShow(), PremiumFeature::ChatLinks);
 			return;
 		}
 		const auto submitting = std::make_shared<bool>();

@@ -53,8 +53,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/random.h"
 #include "base/unixtime.h"
 #include "boxes/add_contact_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/sticker_set_box.h"
+#include "chat_helpers/compose/compose_show.h"
 #include "chat_helpers/message_field.h"
 #include "core/application.h"
 #include "core/core_cloud_password.h"
@@ -710,7 +712,15 @@ void ApiWrap::sendMessageFail(
 			? tr::lng_error_noforwards_user(tr::now)
 			: tr::lng_error_noforwards_group(tr::now), kJoinErrorDuration);
 	} else if (error == u"PREMIUM_ACCOUNT_REQUIRED"_q) {
-		Settings::ShowPremium(&session(), "premium_stickers");
+		if (const auto window = _session->tryResolveWindow()) {
+			ShowPremiumHint({
+				.show = window->uiShow(),
+				.more = [=] {
+					Settings::ShowPremium(window, u"premium_stickers"_q);
+				},
+				.top = true,
+			});
+		}
 	} else if (error == u"SCHEDULE_TOO_MUCH"_q) {
 		auto &scheduled = _session->scheduledMessages();
 		const auto item = scheduled.lookupItem(peer->id, itemId.msg);

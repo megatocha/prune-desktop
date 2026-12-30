@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_ai_compose_styles.h"
 #include "apiwrap.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/compose/compose_show.h"
 #include "data/data_peer.h"
@@ -25,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
+#include "window/window_session_controller.h"
 #include "ui/painter.h"
 
 #include "styles/style_compose_ai_box.h"
@@ -239,7 +241,7 @@ void ChatStyleRow::toggle() {
 	if (!session->premium()) {
 		const auto resolve = ChatHelpers::ResolveWindowDefault();
 		if (const auto controller = resolve(session)) {
-			ShowPremiumPreviewBox(controller, PremiumFeature::AiCompose);
+			ShowPremiumHint(controller->uiShow(), PremiumFeature::AiCompose);
 		}
 	} else if (_toggled.current()) {
 		save(std::nullopt);

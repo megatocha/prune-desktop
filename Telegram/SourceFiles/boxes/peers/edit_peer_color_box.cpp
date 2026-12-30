@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/unixtime.h"
 #include "boxes/peers/replace_boost_box.h"
 #include "boxes/background_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/star_gift_box.h"
 #include "boxes/stickers_box.h"
@@ -626,7 +627,7 @@ bool ShowPremiumPreview(
 		return false;
 	}
 	if (const auto controller = show->resolveWindow()) {
-		ShowPremiumPreviewBox(controller, PremiumFeature::PeerColors);
+		ShowPremiumHint(show, PremiumFeature::PeerColors);
 		return true;
 	}
 	return false;

@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_transcribes.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "core/click_handler_types.h" // ClickHandlerContext
 #include "data/data_document.h"
@@ -392,10 +393,10 @@ ClickHandlerPtr TranscribeButton::link() {
 		if (HasLock(item, summarize)) {
 			if (const auto controller = my.sessionWindow.get()) {
 				if (summarize) {
-					Settings::ShowPremium(controller, u"summary"_q);
+					ShowPremiumHint(controller->uiShow(), u"summary"_q);
 				} else {
-					ShowPremiumPreviewBox(
-						controller,
+					ShowPremiumHint(
+						controller->uiShow(),
 						PremiumFeature::VoiceToText);
 				}
 			}

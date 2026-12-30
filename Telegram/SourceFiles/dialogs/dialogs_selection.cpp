@@ -666,15 +666,13 @@ void Selection::pin(bool pinned) {
 		});
 		const auto count = int(i->always().size()) + extra;
 		if (pinned && count > data.pinnedChatsLimit(filterId)) {
-			_controller->show(Box(FilterPinsLimitBox, session, filterId));
+			ShowFilterPinsLimit(_controller, filterId);
 			return;
 		}
 	} else if (pinned
 		&& data.pinnedChatsOrder(folder).size() + change.size()
 			> data.pinnedChatsLimit(folder)) {
-		_controller->show(folder
-			? Box(FolderPinsLimitBox, session)
-			: Box(PinsLimitBox, session));
+		(folder ? ShowFolderPinsLimit : ShowPinsLimit)(_controller);
 		return;
 	}
 	const auto position = [=](History *history) {

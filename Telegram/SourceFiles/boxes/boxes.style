@@ -864,3 +864,16 @@ translateBoxCopy: IconButton {
 	rippleAreaSize: 32px;
 	ripple: defaultRippleAnimationBgOver;
 }
+
+premiumHint: ImportantTooltip(defaultImportantTooltip) {
+	padding: margins(13px, 8px, 13px, 8px);
+	radius: 8px;
+	arrow: 6px;
+	arrowSkipMin: 14px;
+	shift: 6px;
+}
+premiumHintLabel: FlatLabel(defaultImportantTooltipLabel) {
+	style: defaultTextStyle;
+}
+premiumHintMaxWidth: 340px;
+premiumHintCursorSkip: margins(12px, 12px, 12px, 12px);

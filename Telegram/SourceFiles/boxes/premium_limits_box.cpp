@@ -11,6 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/unixtime.h"
 #include "boxes/peers/prepare_short_info_box.h" // PrepareShortInfoBox
 #include "boxes/peer_list_controllers.h"
+#include "boxes/premium_hint.h"
+#include "chat_helpers/compose/compose_show.h"
 #include "data/data_channel.h"
 #include "data/data_chat_filters.h"
 #include "data/data_folder.h"
@@ -538,6 +540,26 @@ void SimplePinsLimitBox(
 		{ defaultLimit, current, premiumLimit, &st::premiumIconPins });
 }
 
+void ShowLimit(
+		not_null<Window::SessionController*> controller,
+		object_ptr<Ui::BoxContent> box,
+		const tr::phrase<lngtag_count> &phrase,
+		int limit,
+		const QString &refAddition) {
+	const auto session = &controller->session();
+	if (session->premium() || !session->premiumPossible()) {
+		controller->show(std::move(box));
+		return;
+	}
+	ShowPremiumHint({
+		.show = controller->uiShow(),
+		.more = [=] {
+			Settings::ShowPremium(controller, LimitsPremiumRef(refAddition));
+		},
+		.text = phrase(tr::now, lt_count, limit, tr::rich),
+	});
+}
+
 } // namespace
 
 void ChannelsLimitBox(
@@ -944,6 +966,100 @@ void ForumPinsLimitBox(
 		std::move(text),
 		QString(),
 		{ current, current, current * 2, &st::premiumIconPins });
+}
+
+void ShowPinsLimit(
+		not_null<Window::SessionController*> controller) {
+	const auto session = &controller->session();
+	ShowLimit(
+		controller,
+		Box(PinsLimitBox, session),
+		tr::lng_filter_pin_limit1,
+		Data::PremiumLimits(session).dialogsPinnedDefault(),
+		u"dialog_pinned"_q);
+}
+
+void ShowFolderPinsLimit(
+		not_null<Window::SessionController*> controller) {
+	const auto session = &controller->session();
+	ShowLimit(
+		controller,
+		Box(FolderPinsLimitBox, session),
+		tr::lng_filter_pin_limit1,
+		Data::PremiumLimits(session).dialogsFolderPinnedDefault(),
+		u"dialogs_folder_pinned"_q);
+}
+
+void ShowFilterPinsLimit(
+		not_null<Window::SessionController*> controller,
+		FilterId filterId) {
+	const auto session = &controller->session();
+	ShowLimit(
+		controller,
+		Box(FilterPinsLimitBox, session, filterId),
+		tr::lng_filter_pin_limit1,
+		Data::PremiumLimits(session).dialogFiltersChatsDefault(),
+		u"dialog_filters_pinned"_q);
+}
+
+void ShowSublistsPinsLimit(
+		not_null<Window::SessionController*> controller) {
+	const auto session = &controller->session();
+	ShowLimit(
+		controller,
+		Box(SublistsPinsLimitBox, session),
+		tr::lng_filter_pin_limit1,
+		Data::PremiumLimits(session).savedSublistsPinnedDefault(),
+		u"saved_dialog_pinned"_q);
+}
+
+void ShowFiltersLimit(
+		not_null<Window::SessionController*> controller,
+		std::optional<int> filtersCountOverride) {
+	const auto session = &controller->session();
+	ShowLimit(
+		controller,
+		Box(FiltersLimitBox, session, filtersCountOverride),
+		tr::lng_filters_limit1,
+		Data::PremiumLimits(session).dialogFiltersDefault(),
+		u"dialog_filters"_q);
+}
+
+void ShowFilterChatsLimit(
+		not_null<Window::SessionController*> controller,
+		int currentCount,
+		bool include) {
+	const auto session = &controller->session();
+	ShowLimit(
+		controller,
+		Box(FilterChatsLimitBox, session, currentCount, include),
+		(include
+			? tr::lng_filter_chats_limit1
+			: tr::lng_filter_chats_exlude_limit1),
+		Data::PremiumLimits(session).dialogFiltersChatsDefault(),
+		u"dialog_filters_chats"_q);
+}
+
+void ShowFilterLinksLimit(
+		not_null<Window::SessionController*> controller) {
+	const auto session = &controller->session();
+	ShowLimit(
+		controller,
+		Box(FilterLinksLimitBox, session),
+		tr::lng_filter_links_limit1,
+		Data::PremiumLimits(session).dialogFiltersLinksDefault(),
+		u"chatlist_invites"_q);
+}
+
+void ShowShareableFiltersLimit(
+		not_null<Window::SessionController*> controller) {
+	const auto session = &controller->session();
+	ShowLimit(
+		controller,
+		Box(ShareableFiltersLimitBox, session),
+		tr::lng_filter_shared_limit1,
+		Data::PremiumLimits(session).dialogShareableFiltersDefault(),
+		u"chatlists_joined"_q);
 }
 
 void CaptionLimitBox(

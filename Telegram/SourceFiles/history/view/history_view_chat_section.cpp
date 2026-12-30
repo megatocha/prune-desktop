@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/event_filter.h"
 #include "boxes/peers/edit_peer_permissions_box.h"
 #include "boxes/delete_messages_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/send_files_box.h"
@@ -400,8 +401,8 @@ ChatWidget::ChatWidget(
 			if (shortcut.isEmpty()) {
 				controller->showSettings(Settings::QuickRepliesId());
 			} else if (!_peer->session().premium()) {
-				ShowPremiumPreviewToBuy(
-					controller,
+				ShowPremiumHintAtTop(
+					controller->uiShow(),
 					PremiumFeature::QuickReplies);
 			} else if (shortcutId) {
 				session().api().sendShortcutMessages(_peer, shortcutId);

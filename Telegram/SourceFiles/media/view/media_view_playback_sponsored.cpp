@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/view/media_view_playback_sponsored.h"
 
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "data/components/sponsored_messages.h"
 #include "data/data_file_origin.h"
@@ -719,7 +720,7 @@ void PlaybackSponsored::show(const Data::SponsoredMessage &data) {
 }
 
 void PlaybackSponsored::showPremiumPromo() {
-	ShowPremiumPreviewBox(_show, PremiumFeature::NoAds);
+	ShowPremiumHint(_show, PremiumFeature::NoAds);
 }
 
 void PlaybackSponsored::hide(crl::time now) {

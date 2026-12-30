@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/connection_box.h"
 #include "boxes/gift_premium_box.h"
 #include "boxes/edit_privacy_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/preview_ai_tone_box.h"
 #include "boxes/sticker_set_box.h"
@@ -997,7 +998,7 @@ bool ShowSearchTagsPromo(
 	if (!controller) {
 		return false;
 	}
-	ShowPremiumPreviewBox(controller, PremiumFeature::TagsForMessages);
+	ShowPremiumHint(controller->uiShow(), PremiumFeature::TagsForMessages);
 	return true;
 }
 

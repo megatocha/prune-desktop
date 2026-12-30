@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "base/call_delayed.h"
 #include "boxes/delete_messages_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/send_files_box.h"
@@ -529,9 +530,7 @@ void ShortcutMessages::fillTopBarMenu(
 
 	addAction(tr::lng_context_edit_shortcut(tr::now), [=] {
 		if (!_controller->session().premium()) {
-			ShowPremiumPreviewToBuy(
-				_controller,
-				PremiumFeature::QuickReplies);
+			ShowPremiumHint(_controller->uiShow(), PremiumFeature::QuickReplies);
 			return;
 		}
 		const auto submit = [=](QString name, Fn<void()> close) {
@@ -1604,7 +1603,7 @@ FullReplyTo ShortcutMessages::replyTo() const {
 
 bool ShortcutMessages::showPremiumRequired() const {
 	if (!_controller->session().premium()) {
-		ShowPremiumPreviewToBuy(_controller, PremiumFeature::QuickReplies);
+		ShowPremiumHint(_controller->uiShow(), PremiumFeature::QuickReplies);
 		return true;
 	}
 	return false;

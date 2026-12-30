@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "base/random.h"
 #include "base/variant.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/premium_story_limits_box.h"
 #include "boxes/send_story_box.h"
@@ -2008,7 +2009,7 @@ void ShowCanSendStoryError(
 		return;
 	case Type::PremiumRequired:
 		stopLoading();
-		ShowPremiumPreviewBox(controller, PremiumFeature::Stories);
+		ShowPremiumHint(controller->uiShow(), PremiumFeature::Stories);
 		return;
 	case Type::BoostsRequired:
 		if (peer->isChannel()) {

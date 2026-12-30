@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "apiwrap.h"
 #include "base/random.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/emoji_list_widget.h"
 #include "chat_helpers/stickers_list_footer.h"
@@ -19,7 +20,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_forum_topic.h"
 #include "data/data_session.h"
 #include "history/view/history_view_chat_section.h"
-#include "history/view/history_view_sticker_toast.h"
 #include "history/history.h"
 #include "info/profile/info_profile_emoji_status_panel.h"
 #include "lang/lang_keys.h"
@@ -255,7 +255,6 @@ struct IconSelector {
 
 	struct State {
 		std::unique_ptr<Ui::EmojiFlyAnimation> animation;
-		std::unique_ptr<HistoryView::StickerToast> toast;
 		rpl::variable<DocumentId> iconId;
 		QPointer<QWidget> button;
 	};
@@ -330,18 +329,6 @@ struct IconSelector {
 		selector->setMinimalHeight(selector->width(), height);
 	}, body->lifetime());
 
-	const auto showToast = [=](not_null<DocumentData*> document) {
-		if (!state->toast) {
-			state->toast = std::make_unique<HistoryView::StickerToast>(
-				controller,
-				controller->widget()->bodyWidget(),
-				[=] { state->toast = nullptr; });
-		}
-		state->toast->showFor(
-			document,
-			HistoryView::StickerToast::Section::TopicIcon);
-	};
-
 	selector->customChosen(
 	) | rpl::on_next([=](ChatHelpers::FileChosen data) {
 		const auto owner = &controller->session().data();
@@ -351,7 +338,7 @@ struct IconSelector {
 		const auto premium = custom
 			&& !ranges::contains(document->owner().forumIcons().list(), id);
 		if (premium && !controller->session().premium()) {
-			showToast(document);
+			ShowPremiumHint(controller->uiShow(), u"forum_topic_icon"_q);
 			return;
 		}
 		const auto body = controller->window().widget()->bodyWidget();

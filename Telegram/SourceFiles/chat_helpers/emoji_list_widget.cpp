@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_peer_photo.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
+#include "boxes/premium_hint.h"
 #include "boxes/share_box.h"
 #include "boxes/sticker_set_box.h"
 #include "boxes/stickers_box.h"
@@ -3071,27 +3072,27 @@ void EmojiListWidget::mouseReleaseEvent(QMouseEvent *e) {
 			removeSet(id);
 		} else if (hasAddButton(button->section)) {
 			_localSetsManager->install(id);
-		} else if (const auto resolved = _show->resolveWindow()) {
+		} else if (_show->resolveWindow()) {
 			_jumpedToPremium.fire({});
 			switch (_mode) {
 			case Mode::Full:
 			case Mode::UserpicBuilder:
 			case Mode::CustomOnly:
-				Settings::ShowPremium(resolved, u"animated_emoji"_q);
+				ShowPremiumHint(_show, u"animated_emoji"_q);
 				break;
 			case Mode::FullReactions:
 			case Mode::RecentReactions:
-				Settings::ShowPremium(resolved, u"infinite_reactions"_q);
+				ShowPremiumHint(_show, u"infinite_reactions"_q);
 				break;
 			case Mode::EmojiStatus:
 			case Mode::ChannelStatus:
-				Settings::ShowPremium(resolved, u"emoji_status"_q);
+				ShowPremiumHint(_show, u"emoji_status"_q);
 				break;
 			case Mode::TopicIcon:
-				Settings::ShowPremium(resolved, u"forum_topic_icon"_q);
+				ShowPremiumHint(_show, u"forum_topic_icon"_q);
 				break;
 			case Mode::BackgroundEmoji:
-				Settings::ShowPremium(resolved, u"name_color"_q);
+				ShowPremiumHint(_show, u"name_color"_q);
 				break;
 			}
 		}

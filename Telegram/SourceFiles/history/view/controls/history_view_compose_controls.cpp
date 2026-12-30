@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/compose_ai_box.h"
 #include "boxes/edit_caption_box.h"
 #include "boxes/message_video_edit.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/send_files_box.h"
 #include "boxes/send_gif_with_caption_box.h"
@@ -4397,9 +4398,10 @@ void ComposeControls::initTabbedSelector() {
 					|| !Data::AllowEmojiWithoutPremium(
 						_history->peer,
 						data.document))) {
-				if (_unavailableEmojiPasted) {
-					_unavailableEmojiPasted(data.document);
-				}
+				ShowPremiumHint(
+					_show,
+					PremiumFeature::AnimatedEmoji,
+					data.messageSendingFrom.globalStartGeometry);
 			} else {
 				ChatHelpers::InsertEmojiFromPicker(_field, data);
 			}

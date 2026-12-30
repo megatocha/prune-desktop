@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/peers/create_managed_bot_box.h"
 #include "boxes/music_attach_box.h"
 #include "boxes/peer_list_controllers.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/report_messages_box.h"
 #include "boxes/share_box.h"
@@ -567,7 +568,9 @@ bool CheckEmojiStatusPremium(not_null<UserData*> bot) {
 	const auto window = ChatHelpers::ResolveWindowDefault()(
 		&bot->session());
 	if (window) {
-		ShowPremiumPreviewBox(window, PremiumFeature::EmojiStatus);
+		ShowPremiumHintAtTop(
+			window->uiShow(),
+			PremiumFeature::EmojiStatus);
 		window->window().activate();
 	}
 	return false;

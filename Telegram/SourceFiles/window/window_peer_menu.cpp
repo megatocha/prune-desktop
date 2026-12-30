@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/max_invite_box.h"
 #include "boxes/moderate_messages_box.h"
 #include "boxes/pin_messages_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/report_messages_box.h"
@@ -405,7 +406,7 @@ bool PinnedLimitReached(
 	}
 	// Some old chat, that was converted, maybe is still pinned.
 	if (const auto sublist = entry->asSublist()) {
-		controller->show(Box(SublistsPinsLimitBox, &sublist->session()));
+		ShowSublistsPinsLimit(controller);
 		return true;
 	} else if (const auto topic = entry->asTopic()) {
 		controller->show(Box(ForumPinsLimitBox, topic->forum()));
@@ -420,9 +421,9 @@ bool PinnedLimitReached(
 		owner->setChatPinned(history, FilterId(), true);
 		history->session().api().savePinnedOrder(folder);
 	} else if (folder) {
-		controller->show(Box(FolderPinsLimitBox, &history->session()));
+		ShowFolderPinsLimit(controller);
 	} else {
-		controller->show(Box(PinsLimitBox, &history->session()));
+		ShowPinsLimit(controller);
 	}
 	return true;
 }
@@ -435,8 +436,7 @@ bool PinnedLimitReached(
 	if (owner->pinnedCanPin(filterId, history)) {
 		return false;
 	}
-	controller->show(
-		Box(FilterPinsLimitBox, &history->session(), filterId));
+	ShowFilterPinsLimit(controller, filterId);
 	return true;
 }
 
@@ -1595,7 +1595,7 @@ void ShowDisableSharingBox(
 				toggleNoForwards(true);
 				box->closeBox();
 			} else {
-				ShowPremiumPreviewBox(controller, PremiumFeature::NoForwards);
+				ShowPremiumHint(controller->uiShow(), PremiumFeature::NoForwards);
 			}
 		});
 		button->setText(
@@ -1687,7 +1687,7 @@ void Filler::addToggleNoForwards() {
 			if (peer->session().premium()) {
 				toggleNoForwards(true);
 			} else {
-				ShowPremiumPreviewBox(controller, PremiumFeature::NoForwards);
+				ShowPremiumHint(controller->uiShow(), PremiumFeature::NoForwards);
 			}
 			return;
 		}

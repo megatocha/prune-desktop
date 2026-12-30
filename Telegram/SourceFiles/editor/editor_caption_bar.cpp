@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "editor/editor_caption_bar.h"
 
 #include "api/api_stories.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/compose/compose_show.h"
 #include "chat_helpers/emoji_suggestions_widget.h"
@@ -376,7 +377,7 @@ void CaptionBar::setupEmoji() {
 			&& (info->setType == Data::StickersType::Emoji)
 			&& !_show->session().premium();
 		if (premiumOnly) {
-			ShowPremiumPreviewBox(_show, PremiumFeature::AnimatedEmoji);
+			ShowPremiumHint(_show, PremiumFeature::AnimatedEmoji);
 		} else {
 			Data::InsertCustomEmoji(field, data.document);
 		}

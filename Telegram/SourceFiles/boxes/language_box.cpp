@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/platform/base_platform_info.h"
 #include "boxes/abstract_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/translate_box.h"
 #include "core/application.h"
@@ -1646,8 +1647,8 @@ void LanguageBox::setupTop(not_null<Ui::VerticalLayout*> container) {
 	) | rpl::filter([=](bool checked) {
 		const auto premium = _controller->session().premium();
 		if (checked && !premium) {
-			ShowPremiumPreviewToBuy(
-				_controller,
+			ShowPremiumHint(
+				_controller->uiShow(),
 				PremiumFeature::RealTimeTranslation);
 			_translateChatTurnOff.fire(false);
 		}

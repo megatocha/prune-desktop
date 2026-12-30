@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/call_delayed.h"
 #include "base/event_filter.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/premium_preview_box.h"
 #include "boxes/send_credits_box.h"
@@ -2616,7 +2617,7 @@ void SendFilesBox::setupEmojiPanel() {
 			&& info->setType == Data::StickersType::Emoji
 			&& !_show->session().premium()
 			&& !Data::AllowEmojiWithoutPremium(_toPeer, data.document)) {
-			ShowPremiumPreviewBox(_show, PremiumFeature::AnimatedEmoji);
+			ShowPremiumHint(_show, PremiumFeature::AnimatedEmoji);
 		} else {
 			ChatHelpers::InsertEmojiFromPicker(_caption.data(), data);
 		}

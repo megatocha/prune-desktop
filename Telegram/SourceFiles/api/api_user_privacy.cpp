@@ -8,6 +8,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_user_privacy.h"
 
 #include "apiwrap.h"
+#include "boxes/premium_hint.h"
+#include "chat_helpers/compose/compose_show.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
 #include "data/data_peer.h"
@@ -16,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "main/main_session.h"
 #include "settings/sections/settings_premium.h" // Settings::ShowPremium.
+#include "window/window_session_controller.h"
 
 namespace Api {
 namespace {
@@ -192,7 +195,13 @@ void UserPrivacy::save(
 	}).fail([=](const MTP::Error &error) {
 		const auto message = error.type();
 		if (message == u"PREMIUM_ACCOUNT_REQUIRED"_q) {
-			Settings::ShowPremium(_session, QString());
+			if (const auto window = _session->tryResolveWindow()) {
+				ShowPremiumHint({
+					.show = window->uiShow(),
+					.more = [=] { Settings::ShowPremium(window, QString()); },
+					.top = true,
+				});
+			}
 		}
 		_privacySaveRequests.remove(keyTypeId);
 	}).send();

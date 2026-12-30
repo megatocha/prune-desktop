@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
 #include "boxes/filters/edit_filter_box.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/premium_preview_box.h"
 #include "core/application.h"
@@ -457,7 +458,7 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 		if (count < limit()) {
 			return false;
 		}
-		controller->show(Box(FiltersLimitBox, session, count));
+		ShowFiltersLimit(controller, count);
 		return true;
 	};
 	const auto markForRemovalSure = [=](not_null<FilterRowButton*> button) {
@@ -832,7 +833,7 @@ void SetupRecommendedSection(
 		if (count < limit()) {
 			return false;
 		}
-		controller->show(Box(FiltersLimitBox, session, count));
+		ShowFiltersLimit(controller, count);
 		return true;
 	};
 
@@ -1057,7 +1058,7 @@ void BuildTagsSection(SectionBuilder &builder, not_null<FoldersState*> state) {
 		) | rpl::filter([=](bool checked) {
 			const auto premium = session->premium();
 			if (checked && !premium) {
-				ShowPremiumPreviewToBuy(controller, PremiumFeature::FilterTags);
+				ShowPremiumHint(controller->uiShow(), PremiumFeature::FilterTags);
 				tagsState->tagsTurnOff.fire(false);
 			}
 			if (!premium) {

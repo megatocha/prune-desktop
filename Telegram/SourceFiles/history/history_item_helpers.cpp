@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
+#include "boxes/premium_hint.h"
 #include "boxes/premium_preview_box.h"
 #include "calls/calls_instance.h"
 #include "core/application.h"
@@ -1094,7 +1095,7 @@ ClickHandlerPtr HideSponsoredClickHandler() {
 					my.itemId
 				).callback(Result::Id("-1"), [](const auto &) {});
 			} else {
-				ShowPremiumPreviewBox(controller, PremiumFeature::NoAds);
+				ShowPremiumHint(controller->uiShow(), PremiumFeature::NoAds);
 			}
 		}
 	});
