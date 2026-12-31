@@ -2493,12 +2493,16 @@ bool MainWidget::preventsCloseSection(
 		&& preventsCloseSection(std::move(callback));
 }
 
-void MainWidget::showNonPremiumLimitToast(bool download) {
-	const auto parent = _mainSection
+not_null<QWidget*> MainWidget::toastColumn() const {
+	return _mainSection
 		? ((QWidget*)_mainSection.data())
 		: (_dialogs && _history->isHidden())
 		? ((QWidget*)firstColumn())
 		: ((QWidget*)_history.get());
+}
+
+void MainWidget::showNonPremiumLimitToast(bool download) {
+	const auto parent = toastColumn();
 	const auto link = download
 		? tr::lng_limit_download_subscribe_link(tr::now)
 		: tr::lng_limit_upload_subscribe_link(tr::now);

@@ -199,7 +199,7 @@ void UserPrivacy::save(
 				ShowPremiumHint({
 					.show = window->uiShow(),
 					.more = [=] { Settings::ShowPremium(window, QString()); },
-					.top = true,
+					.toast = true,
 				});
 			}
 		}

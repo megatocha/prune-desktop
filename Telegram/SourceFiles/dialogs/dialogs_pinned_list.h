@@ -44,6 +44,9 @@ public:
 		not_null<Data::Forum*> forum,
 		const QVector<MTPint> &list);
 	void applyList(const std::vector<not_null<History*>> &list);
+
+	// The new order must contain all the currently pinned keys.
+	void applyOrder(std::vector<Key> order);
 	void reorder(Key key1, Key key2);
 
 	const std::vector<Key> &order() const {

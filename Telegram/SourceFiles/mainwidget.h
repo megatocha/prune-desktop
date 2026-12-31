@@ -235,6 +235,7 @@ public:
 		Fn<void()> callback,
 		const SectionShow &params) const;
 
+	[[nodiscard]] not_null<QWidget*> toastColumn() const;
 	void showNonPremiumLimitToast(bool download);
 
 	void dialogsCancelled();

@@ -1517,6 +1517,10 @@ void ShowStickerPreviewBox(
 	});
 }
 
+QString PremiumFeatureTitle(PremiumFeature section) {
+	return rpl::variable<QString>(SectionTitle(section)).current();
+}
+
 void ShowPremiumPreviewBox(
 		not_null<Window::SessionController*> controller,
 		PremiumFeature section,

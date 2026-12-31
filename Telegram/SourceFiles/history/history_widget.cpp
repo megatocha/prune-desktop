@@ -2144,7 +2144,7 @@ void HistoryWidget::initFieldAutocomplete() {
 		if (shortcut.isEmpty()) {
 			controller()->showSettings(Settings::QuickRepliesId());
 		} else if (!_peer->session().premium()) {
-			ShowPremiumHintAtTop(
+			ShowPremiumToast(
 				controller()->uiShow(),
 				PremiumFeature::QuickReplies);
 		} else if (shortcutId) {

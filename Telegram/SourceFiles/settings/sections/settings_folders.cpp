@@ -10,23 +10,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
 #include "boxes/filters/edit_filter_box.h"
-#include "boxes/premium_hint.h"
-#include "boxes/premium_limits_box.h"
-#include "boxes/premium_preview_box.h"
 #include "core/application.h"
 #include "core/ui_integration.h"
 #include "data/data_chat_filters.h"
 #include "data/data_folder.h"
 #include "data/data_peer.h"
-#include "data/data_peer_values.h"
-#include "data/data_premium_limits.h"
 #include "data/data_session.h"
 #include "history/history.h"
 #include "lang/lang_keys.h"
 #include "lottie/lottie_icon.h"
 #include "main/main_session.h"
 #include "settings/sections/settings_main.h"
-#include "settings/sections/settings_premium.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common_session.h"
 #include "ui/boxes/confirm_box.h"
@@ -400,13 +394,9 @@ void SetupFilterRowButton(
 		not_null<Window::SessionController*> controller,
 		not_null<FoldersState*> state,
 		not_null<FilterRowButton*> button,
-		Fn<bool()> showLimitReached,
 		Fn<FilterRow*(not_null<FilterRowButton*>)> find) {
 	button->restoreRequests(
 	) | rpl::on_next([=] {
-		if (showLimitReached()) {
-			return;
-		}
 		button->setRemoved(false);
 		find(button)->removed = false;
 	}, button->lifetime());
@@ -441,25 +431,10 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 		HighlightRegistry *highlights) {
 	const auto weak = base::make_weak(container);
 	const auto session = &controller->session();
-	const auto limit = [=] {
-		return Data::PremiumLimits(session).dialogFiltersCurrent();
-	};
-
 	const auto find = [=](not_null<FilterRowButton*> button) {
 		const auto i = ranges::find(state->rows, button, &FilterRow::button);
 		Assert(i != end(state->rows));
 		return &*i;
-	};
-	const auto showLimitReached = [=] {
-		const auto removed = ranges::count_if(
-			state->rows,
-			&FilterRow::removed);
-		const auto count = int(state->rows.size() - removed);
-		if (count < limit()) {
-			return false;
-		}
-		ShowFiltersLimit(controller, count);
-		return true;
 	};
 	const auto markForRemovalSure = [=](not_null<FilterRowButton*> button) {
 		const auto row = find(button);
@@ -541,7 +516,7 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 		) | rpl::on_next([=] {
 			remove(button);
 		}, button->lifetime());
-		SetupFilterRowButton(controller, state, button, showLimitReached, find);
+		SetupFilterRowButton(controller, state, button, find);
 		state->rows.push_back({ button, filter });
 		state->count = state->rows.size();
 
@@ -612,9 +587,6 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 		highlights->push_back({ u"folders/create"_q, { createButton.get() } });
 	}
 	createButton->setClickedCallback([=] {
-		if (showLimitReached()) {
-			return;
-		}
 		const auto created = std::make_shared<FilterRowButton*>(nullptr);
 		const auto doneCallback = [=](const Data::ChatFilter &result) {
 			if (const auto button = *created) {
@@ -639,15 +611,20 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 	});
 
 	const auto prepareGoodIdsForNewFilters = [=] {
-		const auto &list = session->data().chatsFilters().list();
+		const auto &filters = session->data().chatsFilters();
+		const auto &list = filters.list();
 
-		auto localId = 1;
-		const auto chooseNextId = [&] {
-			++localId;
-			while (ranges::contains(list, localId, &Data::ChatFilter::id)) {
-				++localId;
+		auto used = base::flat_set<FilterId>();
+		auto removed = base::flat_set<FilterId>();
+		for (const auto &row : state->rows) {
+			if (row.removed) {
+				removed.emplace(row.filter.id());
 			}
-			return localId;
+		}
+		const auto chooseNextId = [&] {
+			const auto result = filters.chooseNewId(used, removed);
+			used.emplace(result);
+			return result;
 		};
 		auto result = base::flat_map<not_null<FilterRowButton*>, FilterId>();
 		for (auto &row : state->rows) {
@@ -670,12 +647,13 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 		auto updated = Data::ChatFilter();
 
 		auto order = std::vector<FilterId>();
-		auto updates = std::vector<MTPUpdate>();
+		auto updates = std::vector<Data::ChatFilter>();
+		auto removes = std::vector<FilterId>();
 		auto addRequests = std::vector<MTPmessages_UpdateDialogFilter>();
 		auto removeRequests = std::vector<MTPmessages_UpdateDialogFilter>();
 		auto removeChatlistRequests = std::vector<MTPchatlists_LeaveChatlist>();
 
-		const auto &realFilters = session->data().chatsFilters();
+		auto &realFilters = session->data().chatsFilters();
 		const auto &list = realFilters.list();
 		order.reserve(state->rows.size());
 		for (auto &row : state->rows) {
@@ -699,12 +677,12 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 					updated = row.filter;
 				}
 			}
-			const auto tl = removed
-				? MTPDialogFilter()
-				: row.filter.tl(newId);
 			const auto removeChatlistWithChats = removed
 				&& row.filter.chatlist()
 				&& !row.removePeers.empty();
+			auto request = removed
+				? realFilters.prepareRemove(newId)
+				: realFilters.prepareSave(row.filter);
 			if (removeChatlistWithChats) {
 				auto inputs = ranges::views::all(
 					row.removePeers
@@ -716,25 +694,19 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 						MTP_inputChatlistDialogFilter(MTP_int(newId)),
 						MTP_vector<MTPInputPeer>(std::move(inputs))));
 			} else {
-				const auto request = MTPmessages_UpdateDialogFilter(
-					MTP_flags(removed
-						? MTPmessages_UpdateDialogFilter::Flag(0)
-						: MTPmessages_UpdateDialogFilter::Flag::f_filter),
-					MTP_int(newId),
-					tl);
-				if (removed) {
-					removeRequests.push_back(request);
-				} else {
-					addRequests.push_back(request);
+				if (request) {
+					(removed ? removeRequests : addRequests).push_back(
+						std::move(*request));
+				}
+				if (!removed) {
 					order.push_back(newId);
 				}
 			}
-			updates.push_back(MTP_updateDialogFilter(
-				MTP_flags(removed
-					? MTPDupdateDialogFilter::Flag(0)
-					: MTPDupdateDialogFilter::Flag::f_filter),
-				MTP_int(newId),
-				tl));
+			if (removed) {
+				removes.push_back(newId);
+			} else {
+				updates.push_back(row.filter);
+			}
 		}
 		if (!ranges::contains(order, FilterId(0))) {
 			auto position = 0;
@@ -766,6 +738,7 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 			updated,
 			order = std::move(order),
 			updates = std::move(updates),
+			removes = std::move(removes),
 			addRequests = std::move(addRequests),
 			removeRequests = std::move(removeRequests),
 			removeChatlistRequests = std::move(removeChatlistRequests)
@@ -781,8 +754,11 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 					next(updated);
 				}
 			};
-			for (const auto &update : updates) {
-				filters->apply(update);
+			for (const auto &id : removes) {
+				filters->remove(id);
+			}
+			for (const auto &filter : updates) {
+				filters->set(filter);
 			}
 			auto previousId = mtpRequestId(0);
 			const auto sendRequests = [&](const auto &requests) {
@@ -804,7 +780,7 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
 			sendRequests(removeRequests);
 			sendRequests(removeChatlistRequests);
 			sendRequests(addRequests);
-			if (!order.empty() && !addRequests.empty()) {
+			if (!order.empty() && !updates.empty()) {
 				filters->saveOrder(order, previousId);
 			}
 			checkFinished();
@@ -821,22 +797,6 @@ void SetupRecommendedSection(
 		HighlightRegistry *highlights,
 		not_null<Ui::VerticalLayout*> filtersWrap) {
 	const auto session = &controller->session();
-	const auto limit = [=] {
-		return Data::PremiumLimits(session).dialogFiltersCurrent();
-	};
-
-	const auto showLimitReached = [=] {
-		const auto removed = ranges::count_if(
-			state->rows,
-			&FilterRow::removed);
-		const auto count = int(state->rows.size() - removed);
-		if (count < limit()) {
-			return false;
-		}
-		ShowFiltersLimit(controller, count);
-		return true;
-	};
-
 	const auto find = [=](not_null<FilterRowButton*> button) {
 		const auto i = ranges::find(state->rows, button, &FilterRow::button);
 		Assert(i != end(state->rows));
@@ -852,7 +812,7 @@ void SetupRecommendedSection(
 			row->removed = true;
 			button->setRemoved(true);
 		}, button->lifetime());
-		SetupFilterRowButton(controller, state, button, showLimitReached, find);
+		SetupFilterRowButton(controller, state, button, find);
 		state->rows.push_back({ button, filter });
 		state->count = state->rows.size();
 
@@ -918,9 +878,6 @@ void SetupRecommendedSection(
 				suggestion.description));
 			button->addRequests(
 				) | rpl::on_next([=] {
-				if (showLimitReached()) {
-					return;
-				}
 				addFilter(filter);
 				state->suggested = state->suggested.current() - 1;
 				delete button;
@@ -930,14 +887,8 @@ void SetupRecommendedSection(
 		Ui::AddSkip(aboutRows, st::defaultVerticalListSkip);
 	}, aboutRows->lifetime());
 
-	auto showSuggestions = rpl::combine(
-		state->suggested.value(),
-		state->count.value(),
-		Data::AmPremiumValue(session)
-	) | rpl::map([limit](int suggested, int count, bool) {
-		return suggested > 0 && count < limit();
-	});
-	nonEmptyAbout->toggleOn(std::move(showSuggestions));
+	nonEmptyAbout->toggleOn(
+		state->suggested.value() | rpl::map(rpl::mappers::_1 > 0));
 }
 
 void BuildTopContent(SectionBuilder &builder, rpl::producer<> showFinished) {
@@ -1006,10 +957,6 @@ void BuildFoldersListSection(
 }
 
 void BuildTagsSection(SectionBuilder &builder, not_null<FoldersState*> state) {
-	if (!builder.session()->premiumPossible()) {
-		return;
-	}
-
 	builder.addDivider();
 	builder.addSkip();
 
@@ -1025,25 +972,18 @@ void BuildTagsSection(SectionBuilder &builder, not_null<FoldersState*> state) {
 			Fn<void()> sendCallback;
 		};
 
-		auto premium = Data::AmPremiumValue(session);
 		const auto tagsButton = content->add(
 			object_ptr<Ui::SettingsButton>(
 				content,
 				tr::lng_filters_enable_tags(),
-				st::settingsButtonNoIconLocked));
+				st::settingsButtonNoIcon));
 		if (ctx.highlights) {
 			ctx.highlights->push_back({ u"folders/show-tags"_q, { tagsButton } });
 		}
 		const auto tagsState = tagsButton->lifetime().make_state<TagsState>();
 		tagsButton->toggleOn(rpl::merge(
-			rpl::combine(
-				session->data().chatsFilters().tagsEnabledValue(),
-				rpl::duplicate(premium),
-				rpl::mappers::_1 && rpl::mappers::_2),
+			session->data().chatsFilters().tagsEnabledValue(),
 			tagsState->tagsTurnOff.events()));
-		rpl::duplicate(premium) | rpl::on_next([=](bool value) {
-			tagsButton->setToggleLocked(!value);
-		}, tagsButton->lifetime());
 
 		const auto send = [=,
 				weak = base::make_weak(tagsButton)](bool checked) {
@@ -1056,18 +996,9 @@ void BuildTagsSection(SectionBuilder &builder, not_null<FoldersState*> state) {
 
 		tagsButton->toggledValue(
 		) | rpl::filter([=](bool checked) {
-			const auto premium = session->premium();
-			if (checked && !premium) {
-				ShowPremiumHint(controller->uiShow(), PremiumFeature::FilterTags);
-				tagsState->tagsTurnOff.fire(false);
-			}
-			if (!premium) {
-				state->tagsButtonEnabled.fire(false);
-			} else {
-				state->tagsButtonEnabled.fire_copy(checked);
-			}
-			const auto proceed = premium
-				&& (checked != session->data().chatsFilters().tagsEnabled());
+			state->tagsButtonEnabled.fire_copy(checked);
+			const auto proceed = (checked
+				!= session->data().chatsFilters().tagsEnabled());
 			if (!proceed) {
 				tagsState->requestTimer.cancel();
 			}
@@ -1099,22 +1030,9 @@ void BuildTagsSection(SectionBuilder &builder, not_null<FoldersState*> state) {
 	builder.addSkip();
 
 	builder.add([=](const WidgetContext &ctx) {
-		auto premium = Data::AmPremiumValue(session);
-		const auto about = Ui::AddDividerText(
+		Ui::AddDividerText(
 			ctx.container,
-			rpl::conditional(
-				rpl::duplicate(premium),
-				tr::lng_filters_enable_tags_about(tr::rich),
-				tr::lng_filters_enable_tags_about_premium(
-					lt_link,
-					tr::lng_effect_premium_link() | rpl::map([](QString t) {
-						return tr::link(std::move(t), u"internal:"_q);
-					}),
-					tr::rich)));
-		about->setClickHandlerFilter([=](const auto &...) {
-			Settings::ShowPremium(ctx.controller, u"folder_tags"_q);
-			return true;
-		});
+			tr::lng_filters_enable_tags_about(tr::rich));
 		return SectionBuilder::WidgetToAdd{};
 	});
 }

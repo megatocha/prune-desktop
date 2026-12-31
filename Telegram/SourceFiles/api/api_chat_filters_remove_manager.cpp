@@ -28,16 +28,13 @@ void RemoveChatFilter(
 		FilterId filterId,
 		std::vector<not_null<PeerData*>> leave) {
 	const auto api = &session->api();
-	session->data().chatsFilters().apply(MTP_updateDialogFilter(
-		MTP_flags(MTPDupdateDialogFilter::Flag(0)),
-		MTP_int(filterId),
-		MTPDialogFilter()));
+	auto &filters = session->data().chatsFilters();
+	auto request = filters.prepareRemove(filterId);
+	filters.remove(filterId);
 	if (leave.empty()) {
-		api->request(MTPmessages_UpdateDialogFilter(
-			MTP_flags(MTPmessages_UpdateDialogFilter::Flag(0)),
-			MTP_int(filterId),
-			MTPDialogFilter()
-		)).send();
+		if (request) {
+			api->request(std::move(*request)).send();
+		}
 	} else {
 		api->request(MTPchatlists_LeaveChatlist(
 			MTP_inputChatlistDialogFilter(MTP_int(filterId)),

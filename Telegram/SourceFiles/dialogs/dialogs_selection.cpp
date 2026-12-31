@@ -11,7 +11,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
 #include "boxes/choose_filter_box.h"
-#include "boxes/premium_limits_box.h"
 #include "core/application.h"
 #include "data/notify/data_notify_settings.h"
 #include "data/data_changes.h"
@@ -19,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_chat.h"
 #include "data/data_chat_filters.h"
 #include "data/data_histories.h"
+#include "data/data_local_extras.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "dialogs/dialogs_indexed_list.h"
@@ -655,24 +655,10 @@ void Selection::pin(bool pinned) {
 			change.push_back(history);
 		}
 	}
-	if (filterId) {
-		const auto &filters = data.chatsFilters().list();
-		const auto i = ranges::find(filters, filterId, &Data::ChatFilter::id);
-		if (i == end(filters)) {
-			return;
-		}
-		const auto extra = ranges::count_if(change, [&](History *history) {
-			return !i->always().contains(history);
-		});
-		const auto count = int(i->always().size()) + extra;
-		if (pinned && count > data.pinnedChatsLimit(filterId)) {
-			ShowFilterPinsLimit(_controller, filterId);
-			return;
-		}
-	} else if (pinned
-		&& data.pinnedChatsOrder(folder).size() + change.size()
-			> data.pinnedChatsLimit(folder)) {
-		(folder ? ShowFolderPinsLimit : ShowPinsLimit)(_controller);
+	if (filterId && !ranges::contains(
+			data.chatsFilters().list(),
+			filterId,
+			&Data::ChatFilter::id)) {
 		return;
 	}
 	const auto position = [=](History *history) {
@@ -681,7 +667,13 @@ void Selection::pin(bool pinned) {
 	ranges::sort(change, ranges::greater(), position);
 	clear();
 	for (const auto &history : change) {
+		const auto local = pinned
+			&& !filterId
+			&& !data.pinnedCanSync(history);
 		data.setChatPinned(history, filterId, pinned);
+		if (local) {
+			data.localPins().add(history);
+		}
 	}
 	if (filterId) {
 		Api::SaveNewFilterPinned(session, filterId);

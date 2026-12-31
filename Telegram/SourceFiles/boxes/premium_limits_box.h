@@ -84,15 +84,6 @@ void AccountsLimitBox(
 	not_null<Main::Session*> session);
 
 // Hints for those without Premium, boxes for others.
-void ShowPinsLimit(
-	not_null<Window::SessionController*> controller);
-void ShowFolderPinsLimit(
-	not_null<Window::SessionController*> controller);
-void ShowFilterPinsLimit(
-	not_null<Window::SessionController*> controller,
-	FilterId filterId);
-void ShowSublistsPinsLimit(
-	not_null<Window::SessionController*> controller);
 void ShowFiltersLimit(
 	not_null<Window::SessionController*> controller,
 	std::optional<int> filtersCountOverride);

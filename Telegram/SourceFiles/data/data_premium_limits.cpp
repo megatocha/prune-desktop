@@ -11,6 +11,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 
 namespace Data {
+namespace {
+
+constexpr auto kNoLimit = 1'000'000;
+
+} // namespace
 
 PremiumLimits::PremiumLimits(not_null<Main::Session*> session)
 : _session(session) {
@@ -61,6 +66,9 @@ int PremiumLimits::dialogFiltersPremium() const {
 	return appConfigLimit("dialog_filters_limit_premium", 30);
 }
 int PremiumLimits::dialogFiltersCurrent() const {
+	return kNoLimit;
+}
+int PremiumLimits::dialogFiltersSynced() const {
 	return isPremium()
 		? dialogFiltersPremium()
 		: dialogFiltersDefault();
@@ -79,7 +87,7 @@ int PremiumLimits::dialogFiltersChatsDefault() const {
 int PremiumLimits::dialogFiltersChatsPremium() const {
 	return appConfigLimit("dialog_filters_chats_limit_premium", 200);
 }
-int PremiumLimits::dialogFiltersChatsCurrent() const {
+int PremiumLimits::dialogFiltersChatsSynced() const {
 	return isPremium()
 		? dialogFiltersChatsPremium()
 		: dialogFiltersChatsDefault();
@@ -98,7 +106,7 @@ int PremiumLimits::dialogsPinnedDefault() const {
 int PremiumLimits::dialogsPinnedPremium() const {
 	return appConfigLimit("dialogs_pinned_limit_premium", 10);
 }
-int PremiumLimits::dialogsPinnedCurrent() const {
+int PremiumLimits::dialogsPinnedSynced() const {
 	return isPremium()
 		? dialogsPinnedPremium()
 		: dialogsPinnedDefault();
@@ -110,7 +118,7 @@ int PremiumLimits::dialogsFolderPinnedDefault() const {
 int PremiumLimits::dialogsFolderPinnedPremium() const {
 	return appConfigLimit("dialogs_folder_pinned_limit_premium", 200);
 }
-int PremiumLimits::dialogsFolderPinnedCurrent() const {
+int PremiumLimits::dialogsFolderPinnedSynced() const {
 	return isPremium()
 		? dialogsFolderPinnedPremium()
 		: dialogsFolderPinnedDefault();
@@ -126,7 +134,7 @@ int PremiumLimits::savedSublistsPinnedDefault() const {
 int PremiumLimits::savedSublistsPinnedPremium() const {
 	return appConfigLimit("saved_dialogs_pinned_limit_premium", 100);
 }
-int PremiumLimits::savedSublistsPinnedCurrent() const {
+int PremiumLimits::savedSublistsPinnedSynced() const {
 	return isPremium()
 		? savedSublistsPinnedPremium()
 		: savedSublistsPinnedDefault();

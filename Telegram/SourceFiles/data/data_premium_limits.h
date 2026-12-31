@@ -34,30 +34,31 @@ public:
 	[[nodiscard]] int dialogFiltersDefault() const;
 	[[nodiscard]] int dialogFiltersPremium() const;
 	[[nodiscard]] int dialogFiltersCurrent() const;
+	[[nodiscard]] int dialogFiltersSynced() const;
 
 	[[nodiscard]] int dialogShareableFiltersDefault() const;
 	[[nodiscard]] int dialogShareableFiltersPremium() const;
 
 	[[nodiscard]] int dialogFiltersChatsDefault() const;
 	[[nodiscard]] int dialogFiltersChatsPremium() const;
-	[[nodiscard]] int dialogFiltersChatsCurrent() const;
+	[[nodiscard]] int dialogFiltersChatsSynced() const;
 
 	[[nodiscard]] int dialogFiltersLinksDefault() const;
 	[[nodiscard]] int dialogFiltersLinksPremium() const;
 
 	[[nodiscard]] int dialogsPinnedDefault() const;
 	[[nodiscard]] int dialogsPinnedPremium() const;
-	[[nodiscard]] int dialogsPinnedCurrent() const;
+	[[nodiscard]] int dialogsPinnedSynced() const;
 
 	[[nodiscard]] int dialogsFolderPinnedDefault() const;
 	[[nodiscard]] int dialogsFolderPinnedPremium() const;
-	[[nodiscard]] int dialogsFolderPinnedCurrent() const;
+	[[nodiscard]] int dialogsFolderPinnedSynced() const;
 
 	[[nodiscard]] int topicsPinnedCurrent() const;
 
 	[[nodiscard]] int savedSublistsPinnedDefault() const;
 	[[nodiscard]] int savedSublistsPinnedPremium() const;
-	[[nodiscard]] int savedSublistsPinnedCurrent() const;
+	[[nodiscard]] int savedSublistsPinnedSynced() const;
 
 	[[nodiscard]] int channelsPublicDefault() const;
 	[[nodiscard]] int channelsPublicPremium() const;

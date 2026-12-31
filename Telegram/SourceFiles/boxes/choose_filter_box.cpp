@@ -11,18 +11,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/qt/qt_key_modifiers.h"
 #include "base/random.h"
 #include "boxes/filters/edit_filter_box.h"
-#include "boxes/premium_limits_box.h"
 #include "core/application.h" // primaryWindow
 #include "core/ui_integration.h"
 #include "data/data_channel.h"
 #include "data/data_chat_filters.h"
-#include "data/data_premium_limits.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "history/history.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "ui/layers/generic_box.h"
 #include "ui/text/text_utilities.h" // tr::bold
 #include "ui/toast/toast.h"
 #include "ui/widgets/menu/menu_action.h"
@@ -199,22 +198,16 @@ Data::ChatFilter ChangedFilter(
 		std::move(never));
 }
 
-MTPmessages_UpdateDialogFilter UpdateRequest(const Data::ChatFilter &filter) {
-	return MTPmessages_UpdateDialogFilter(
-		MTP_flags(MTPmessages_UpdateDialogFilter::Flag::f_filter),
-		MTP_int(filter.id()),
-		filter.tl());
-}
-
 void SaveFilterChange(
 		not_null<Main::Session*> session,
 		const Data::ChatFilter &was,
 		const Data::ChatFilter &filter,
 		bool add,
 		const QString &chat) {
-	session->data().chatsFilters().set(filter);
+	auto &filters = session->data().chatsFilters();
+	filters.set(filter);
 	const auto name = filter.title();
-	session->api().request(UpdateRequest(filter)).done([=] {
+	const auto done = [=] {
 		const auto account = not_null(&session->account());
 		if (const auto controller = Core::App().windowFor(account)) {
 			const auto isStatic = name.isStatic;
@@ -234,7 +227,14 @@ void SaveFilterChange(
 				}),
 			});
 		}
-	}).fail([=](const MTP::Error &error) {
+	};
+	auto request = filters.prepareSave(filter);
+	if (!request) {
+		done();
+		return;
+	}
+	session->api().request(std::move(*request)).done(done).fail([=](
+			const MTP::Error &error) {
 		LOG(("API Error: failed to %1 a dialog to a folder. %2")
 			.arg(add ? u"add"_q : u"remove"_q)
 			.arg(error.type()));
@@ -245,6 +245,7 @@ void SaveFilterChange(
 		if (i != end(list)
 			&& *i == filter
 			&& i->pinned() == filter.pinned()) {
+			[[maybe_unused]] const auto restored = filters.prepareSave(was);
 			filters.set(was);
 		}
 	}).send();
@@ -274,61 +275,47 @@ void AddCreateFilterAction(
 		const base::flat_set<not_null<History*>> &chats,
 		Fn<void()> done) {
 	const auto weak = base::make_weak(controller);
-	const auto &list = controller->session().data().chatsFilters().list();
-	const auto limit = [session = &controller->session()] {
-		return Data::PremiumLimits(session).dialogFiltersCurrent();
-	};
-	if ((list.size() - 1) < limit()) {
-		const auto create = [=] {
-			const auto strong = weak.get();
-			if (!strong) {
-				return;
-			}
-			const auto session = &strong->session();
-			const auto &list = session->data().chatsFilters().list();
-			if ((list.size() - 1) >= limit()) {
-				return;
-			}
-			const auto chooseNextId = [&] {
-				auto id = 2;
-				while (ranges::contains(list, id, &Data::ChatFilter::id)) {
-					++id;
+	const auto create = [=] {
+		const auto strong = weak.get();
+		if (!strong) {
+			return;
+		}
+		const auto session = &strong->session();
+		auto filter = Data::ChatFilter({}, {}, {}, {}, {}, chats, {}, {});
+		if (done) {
+			done();
+		}
+		const auto saveAnd = [=](
+				const Data::ChatFilter &filter,
+				Fn<void(Data::ChatFilter)> next) {
+			auto &filters = session->data().chatsFilters();
+			const auto updated = filter.withId(
+				filter.id() ? filter.id() : filters.chooseNewId());
+			const auto saved = [=] {
+				if (next) {
+					next(updated);
 				}
-				return id;
+				session->data().chatsFilters().reload();
 			};
-			const auto limits = Data::PremiumLimits(session);
-			const auto max = limits.dialogFiltersChatsCurrent();
-			if (chats.size() > max) {
-				ShowFilterChatsLimit(strong, max, true);
-				return;
+			if (auto request = filters.prepareSave(updated)) {
+				session->api().request(
+					std::move(*request)
+				).done(saved).send();
+			} else {
+				filters.set(updated);
+				saved();
 			}
-			auto filter = Data::ChatFilter({}, {}, {}, {}, {}, chats, {}, {});
-			if (done) {
-				done();
-			}
-			const auto saveAnd = [=](
-					const Data::ChatFilter &filter,
-					Fn<void(Data::ChatFilter)> next) {
-				const auto updated = filter.withId(
-					filter.id() ? filter.id() : chooseNextId());
-				session->api().request(UpdateRequest(updated)).done([=] {
-					if (next) {
-						next(updated);
-					}
-					session->data().chatsFilters().reload();
-				}).send();
-			};
-			const auto send = [=](const Data::ChatFilter &filter) {
-				saveAnd(filter, nullptr);
-			};
-			strong->uiShow()->show(
-				Box(EditFilterBox, strong, std::move(filter), send, saveAnd));
 		};
-		menu->addAction(
-			tr::lng_filters_create(tr::now),
-			create,
-			&st::menuIconShowInFolder);
-	}
+		const auto send = [=](const Data::ChatFilter &filter) {
+			saveAnd(filter, nullptr);
+		};
+		strong->uiShow()->show(
+			Box(EditFilterBox, strong, std::move(filter), send, saveAnd));
+	};
+	menu->addAction(
+		tr::lng_filters_create(tr::now),
+		create,
+		&st::menuIconShowInFolder);
 }
 
 struct SelectedChatsDrag {
@@ -365,12 +352,6 @@ bool ChangeSelectedChats(
 	if (!id || i == end(list)) {
 		return false;
 	}
-	const auto limits = Data::PremiumLimits(session);
-	if (i - list.begin() > limits.dialogFiltersCurrent()) {
-		ShowFiltersLimit(controller, std::nullopt);
-		return false;
-	}
-	const auto limit = session->data().pinnedChatsLimit(id);
 	const auto was = *i;
 	auto change = base::flat_set<not_null<History*>>();
 	for (const auto &history : histories) {
@@ -382,11 +363,6 @@ bool ChangeSelectedChats(
 		return false;
 	}
 	const auto filter = ChangedFilter(was, change, add);
-	const auto &entries = add ? filter.always() : filter.never();
-	if (entries.size() > limit) {
-		ShowFilterChatsLimit(controller, limit, add);
-		return false;
-	}
 	using Flag = Data::ChatFilter::Flag;
 	constexpr auto kTypes = Flag::Contacts
 		| Flag::NonContacts
@@ -462,23 +438,6 @@ bool ChooseFilterValidator::canRemove(FilterId filterId) const {
 	return false;
 }
 
-ChooseFilterValidator::LimitData ChooseFilterValidator::limitReached(
-		FilterId filterId,
-		bool always) const {
-	Expects(filterId != 0);
-
-	const auto list = _history->owner().chatsFilters().list();
-	const auto i = ranges::find(list, filterId, &Data::ChatFilter::id);
-	const auto limit = _history->owner().pinnedChatsLimit(filterId);
-	const auto &chatsList = always ? i->always() : i->never();
-	return {
-		.reached = (i != end(list))
-			&& !ranges::contains(chatsList, _history)
-			&& (chatsList.size() >= limit),
-		.count = int(chatsList.size()),
-	};
-}
-
 void ChooseFilterValidator::add(FilterId filterId) const {
 	ChangeFilterById(filterId, _history, true);
 }
@@ -522,12 +481,7 @@ void FillChooseFilterMenu(
 		};
 		item->setActionTriggered([=] {
 			const auto toAdd = !*contains;
-			const auto r = validator.limitReached(id, toAdd);
-			if (r.reached) {
-				menu->hideMenu();
-				ShowFilterChatsLimit(controller, r.count, toAdd);
-				return;
-			} else if (toAdd ? validator.canAdd() : validator.canRemove(id)) {
+			if (toAdd ? validator.canAdd() : validator.canRemove(id)) {
 				*suppressClose = true;
 				if (toAdd) {
 					validator.add(id);
@@ -796,13 +750,11 @@ void SetupFilterDragAndDrop(
 			auto v = ChooseFilterValidator(h);
 			if (id) {
 				if (v.canAdd(id)) {
-					if (!v.limitReached(id, true).reached) {
-						if (perform) {
-							v.add(id);
-						}
-						selectByFilterId(perform ? FilterId(-1) : id);
-						return true;
+					if (perform) {
+						v.add(id);
 					}
+					selectByFilterId(perform ? FilterId(-1) : id);
+					return true;
 				}
 			} else {
 				if (const auto active = activeFilterId();

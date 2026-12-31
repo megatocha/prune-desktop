@@ -444,7 +444,7 @@ int EditFilterChatsListController::selectedTypesCount() const {
 void EditFilterChatsListController::rowClicked(not_null<PeerListRow*> row) {
 	const auto count = delegate()->peerListSelectedRowsCount()
 		- selectedTypesCount();
-	if (count < _limit || row->checked()) {
+	if (!_limit || count < _limit || row->checked()) {
 		delegate()->peerListSetRowChecked(row, !row->checked());
 		updateTitle();
 	} else if (const auto copy = _showLimitReached) {
@@ -568,6 +568,8 @@ auto EditFilterChatsListController::createRow(not_null<History*> history)
 void EditFilterChatsListController::updateTitle() {
 	const auto count = delegate()->peerListSelectedRowsCount()
 		- selectedTypesCount();
-	const auto additional = u"%1 / %2"_q.arg(count).arg(_limit);
+	const auto additional = _limit
+		? u"%1 / %2"_q.arg(count).arg(_limit)
+		: QString::number(count);
 	delegate()->peerListSetAdditionalTitle(rpl::single(additional));
 }

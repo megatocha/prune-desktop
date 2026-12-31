@@ -66,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_forum.h"
 #include "data/data_forum_topic.h"
 #include "data/data_histories.h"
+#include "data/data_local_extras.h"
 #include "data/data_media_types.h"
 #include "data/data_peer_values.h"
 #include "data/data_poll.h"
@@ -377,20 +378,6 @@ private:
 
 };
 
-History *FindWastedPin(not_null<Data::Session*> data, Data::Folder *folder) {
-	const auto &order = data->pinnedChatsOrder(folder);
-	for (const auto &pinned : order) {
-		if (const auto history = pinned.history()) {
-			if (history->peer->isChat()
-				&& history->peer->asChat()->isDeactivated()
-				&& !history->inChatList()) {
-				return history;
-			}
-		}
-	}
-	return nullptr;
-}
-
 void AddChatMembers(
 		not_null<Window::SessionNavigation*> navigation,
 		not_null<ChatData*> chat) {
@@ -404,40 +391,20 @@ bool PinnedLimitReached(
 	if (owner->pinnedCanPin(entry)) {
 		return false;
 	}
-	// Some old chat, that was converted, maybe is still pinned.
-	if (const auto sublist = entry->asSublist()) {
-		ShowSublistsPinsLimit(controller);
-		return true;
-	} else if (const auto topic = entry->asTopic()) {
+	if (const auto topic = entry->asTopic()) {
 		controller->show(Box(ForumPinsLimitBox, topic->forum()));
-		return true;
-	}
-	const auto history = entry->asHistory();
-	Assert(history != nullptr);
-	const auto folder = history->folder();
-	const auto wasted = FindWastedPin(owner, folder);
-	if (wasted) {
-		owner->setChatPinned(wasted, FilterId(), false);
-		owner->setChatPinned(history, FilterId(), true);
-		history->session().api().savePinnedOrder(folder);
-	} else if (folder) {
-		ShowFolderPinsLimit(controller);
-	} else {
-		ShowPinsLimit(controller);
 	}
 	return true;
 }
 
-bool PinnedLimitReached(
-		not_null<Window::SessionController*> controller,
-		not_null<History*> history,
-		FilterId filterId) {
-	const auto owner = &history->owner();
-	if (owner->pinnedCanPin(filterId, history)) {
-		return false;
+void PinLocally(not_null<Dialogs::Entry*> entry) {
+	const auto owner = &entry->owner();
+	owner->localPins().add(entry);
+	if (const auto history = entry->asHistory()) {
+		owner->localPins().saveOrder(history->folder());
+	} else {
+		owner->localPins().saveOrder(&owner->savedMessages());
 	}
-	ShowFilterPinsLimit(controller, filterId);
-	return true;
 }
 
 void TogglePinnedThread(
@@ -453,7 +420,30 @@ void TogglePinnedThread(
 		return;
 	}
 
+	const auto local = !entry->asTopic()
+		&& (isPinned
+			? !owner->pinnedCanSync(entry)
+			: owner->localPins().contains(entry));
 	owner->setChatPinned(entry, FilterId(), isPinned);
+	if (local) {
+		if (isPinned) {
+			PinLocally(entry);
+			if (entry->asHistory()) {
+				controller->content()->dialogsToUp();
+			}
+		}
+		if (onToggled) {
+			onToggled();
+		}
+		return;
+	}
+	const auto pinFailed = [=](const MTP::Error &error) {
+		if (isPinned
+			&& entry->isPinnedDialog(FilterId())
+			&& error.type().endsWith(u"_TOO_MUCH"_q)) {
+			PinLocally(entry);
+		}
+	};
 	if (const auto history = entry->asHistory()) {
 		const auto flags = isPinned
 			? MTPmessages_ToggleDialogPin::Flag::f_pinned
@@ -470,7 +460,7 @@ void TogglePinnedThread(
 			if (onToggled) {
 				onToggled();
 			}
-		}).send();
+		}).fail(pinFailed).send();
 		if (isPinned) {
 			controller->content()->dialogsToUp();
 		}
@@ -498,7 +488,7 @@ void TogglePinnedThread(
 			if (onToggled) {
 				onToggled();
 			}
-		}).send();
+		}).fail(pinFailed).send();
 		//if (isPinned) {
 		//	controller->content()->dialogsToUp();
 		//}
@@ -1128,7 +1118,6 @@ void Filler::addExportChat() {
 
 void Filler::addTranslate() {
 	if (_peer->translationFlag() != PeerData::TranslationFlag::Disabled
-		|| !_peer->session().premium()
 		|| !Core::App().settings().translateChatEnabled()) {
 		return;
 	}
@@ -4666,10 +4655,6 @@ void TogglePinnedThread(
 	}
 
 	const auto isPinned = !history->isPinnedDialog(filterId);
-	if (isPinned && PinnedLimitReached(controller, history, filterId)) {
-		return;
-	}
-
 	owner->setChatPinned(history, filterId, isPinned);
 	Api::SaveNewFilterPinned(&owner->session(), filterId);
 	if (isPinned) {

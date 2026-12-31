@@ -93,6 +93,8 @@ enum class PremiumFeature {
 	kCount,
 };
 
+[[nodiscard]] QString PremiumFeatureTitle(PremiumFeature section);
+
 void ShowPremiumPreviewBox(
 	not_null<Window::SessionController*> controller,
 	PremiumFeature section,

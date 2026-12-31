@@ -436,16 +436,11 @@ void RemoveChatFromFilters(not_null<PeerData*> peer) {
 		if (result == filter) {
 			continue;
 		}
-		const auto tl = result.tl();
-		peer->owner().chatsFilters().apply(MTP_updateDialogFilter(
-			MTP_flags(MTPDupdateDialogFilter::Flag::f_filter),
-			MTP_int(filter.id()),
-			tl));
-		peer->session().api().request(MTPmessages_UpdateDialogFilter(
-			MTP_flags(MTPmessages_UpdateDialogFilter::Flag::f_filter),
-			MTP_int(filter.id()),
-			tl
-		)).send();
+		auto &filters = peer->owner().chatsFilters();
+		filters.set(result);
+		if (auto request = filters.prepareSave(result)) {
+			peer->session().api().request(std::move(*request)).send();
+		}
 	}
 }
 

@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_chat.h"
 #include "data/data_folder.h"
 #include "data/data_histories.h"
+#include "data/data_local_extras.h"
 #include "data/data_peer.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
@@ -393,6 +394,7 @@ bool ChatFilter::contains(
 
 ChatFilters::ChatFilters(not_null<Session*> owner)
 : _owner(owner)
+, _local(std::make_unique<LocalFilters>(owner))
 , _moreChatsTimer([=] { checkLoadMoreChatsLists(); }) {
 	_list.emplace_back();
 	crl::on_main(&owner->session(), [=] { load(); });
@@ -403,11 +405,6 @@ ChatFilters::~ChatFilters() = default;
 not_null<Dialogs::MainList*> ChatFilters::chatsList(FilterId filterId) {
 	auto &pointer = _chatsLists[filterId];
 	if (!pointer) {
-		auto limit = rpl::single(rpl::empty_value()) | rpl::then(
-			_owner->session().appConfig().refreshed()
-		) | rpl::map([=] {
-			return _owner->pinnedChatsLimit(filterId);
-		});
 		pointer = std::make_unique<Dialogs::MainList>(
 			&_owner->session(),
 			filterId,
@@ -425,7 +422,7 @@ void ChatFilters::setPreloaded(
 		const QVector<MTPDialogFilter> &result,
 		bool tagsEnabled) {
 	_loadRequestId = -1;
-	_tagsEnabled = tagsEnabled;
+	setTagsEnabled(tagsEnabled);
 	received(result);
 	crl::on_main(&_owner->session(), [=] {
 		if (_loadRequestId == -1) {
@@ -451,7 +448,7 @@ void ChatFilters::load(bool force) {
 	api.request(_loadRequestId).cancel();
 	_loadRequestId = api.request(MTPmessages_GetDialogFilters(
 	)).done([=](const MTPmessages_DialogFilters &result) {
-		_tagsEnabled = result.data().is_tags_enabled();
+		setTagsEnabled(result.data().is_tags_enabled());
 		received(result.data().vfilters().v);
 		_loadRequestId = 0;
 	}).fail([=] {
@@ -461,6 +458,12 @@ void ChatFilters::load(bool force) {
 			_listChanged.fire({});
 		}
 	}).send();
+}
+
+void ChatFilters::setTagsEnabled(bool enabledOnServer) {
+	_tagsEnabled = _owner->session().premium()
+		? enabledOnServer
+		: _local->tagsEnabled();
 }
 
 bool ChatFilters::tagsEnabled() const {
@@ -476,7 +479,11 @@ rpl::producer<bool> ChatFilters::tagsEnabledChanges() const {
 }
 
 void ChatFilters::requestToggleTags(bool value, Fn<void()> fail) {
-	if (_toggleTagsRequestId) {
+	if (!_owner->session().premium()) {
+		_local->setTagsEnabled(value);
+		_tagsEnabled = value;
+		return;
+	} else if (_toggleTagsRequestId) {
 		return;
 	}
 	_toggleTagsRequestId = _owner->session().api().request(
@@ -495,8 +502,12 @@ void ChatFilters::requestToggleTags(bool value, Fn<void()> fail) {
 void ChatFilters::received(const QVector<MTPDialogFilter> &list) {
 	auto position = 0;
 	auto changed = false;
-	for (const auto &filter : list) {
-		auto parsed = ChatFilter::FromTL(filter, _owner);
+	auto filters = _local->merge(ranges::views::all(
+		list
+	) | ranges::views::transform([&](const MTPDialogFilter &filter) {
+		return ChatFilter::FromTL(filter, _owner);
+	}) | ranges::to_vector);
+	for (auto &parsed : filters) {
 		const auto b = begin(_list) + position;
 		const auto e = end(_list);
 		const auto i = ranges::find(b, e, parsed.id(), &ChatFilter::id);
@@ -531,14 +542,19 @@ void ChatFilters::received(const QVector<MTPDialogFilter> &list) {
 void ChatFilters::apply(const MTPUpdate &update) {
 	update.match([&](const MTPDupdateDialogFilter &data) {
 		if (const auto filter = data.vfilter()) {
-			set(ChatFilter::FromTL(*filter, _owner));
+			set(_local->merge(ChatFilter::FromTL(*filter, _owner)));
 		} else {
+			_local->remove(data.vid().v);
 			remove(data.vid().v);
 		}
 	}, [&](const MTPDupdateDialogFilters &data) {
 		load(true);
 	}, [&](const MTPDupdateDialogFilterOrder &data) {
-		if (applyOrder(data.vorder().v)) {
+		if (applyOrder(_local->mergeOrder(ranges::views::all(
+			data.vorder().v
+		) | ranges::views::transform([](const MTPint &id) {
+			return FilterId(id.v);
+		}) | ranges::to_vector))) {
 			_listChanged.fire({});
 		} else {
 			load(true);
@@ -687,14 +703,38 @@ void ChatFilters::remove(FilterId id) {
 	_listChanged.fire({});
 }
 
-void ChatFilters::moveAllToFront() {
-	const auto i = ranges::find(_list, FilterId(), &ChatFilter::id);
-	if (!_list.empty() && i == begin(_list)) {
-		return;
-	} else if (i != end(_list)) {
-		_list.erase(i);
+auto ChatFilters::prepareSave(const ChatFilter &filter)
+-> std::optional<MTPmessages_UpdateDialogFilter> {
+	const auto synced = _local->split(filter);
+	if (LocalFilters::IsLocal(filter.id())) {
+		return std::nullopt;
 	}
-	_list.insert(begin(_list), ChatFilter());
+	return MTPmessages_UpdateDialogFilter(
+		MTP_flags(MTPmessages_UpdateDialogFilter::Flag::f_filter),
+		MTP_int(filter.id()),
+		synced.tl());
+}
+
+auto ChatFilters::prepareRemove(FilterId id)
+-> std::optional<MTPmessages_UpdateDialogFilter> {
+	_local->remove(id);
+	if (LocalFilters::IsLocal(id)) {
+		return std::nullopt;
+	}
+	return MTPmessages_UpdateDialogFilter(
+		MTP_flags(MTPmessages_UpdateDialogFilter::Flag(0)),
+		MTP_int(id),
+		MTPDialogFilter());
+}
+
+FilterId ChatFilters::chooseNewId(
+		const base::flat_set<FilterId> &used,
+		const base::flat_set<FilterId> &removed) const {
+	auto all = used;
+	for (const auto &filter : _list) {
+		all.emplace(filter.id());
+	}
+	return _local->chooseId(all, removed);
 }
 
 void ChatFilters::applyRemove(int position) {
@@ -800,7 +840,7 @@ bool ChatFilters::applyChange(ChatFilter &filter, ChatFilter &&updated) {
 	return listUpdated;
 }
 
-bool ChatFilters::applyOrder(const QVector<MTPint> &order) {
+bool ChatFilters::applyOrder(const std::vector<FilterId> &order) {
 	if (order.size() != _list.size()) {
 		return false;
 	} else if (_list.empty()) {
@@ -813,7 +853,7 @@ bool ChatFilters::applyOrder(const QVector<MTPint> &order) {
 	) | ranges::to_vector;
 	auto b = indices.begin(), e = indices.end();
 	for (const auto &id : order) {
-		const auto i = ranges::find(b, e, id.v);
+		const auto i = ranges::find(b, e, id);
 		if (i == e) {
 			return false;
 		} else if (i != b) {
@@ -824,7 +864,7 @@ bool ChatFilters::applyOrder(const QVector<MTPint> &order) {
 	auto changed = false;
 	auto begin = _list.begin(), end = _list.end();
 	for (const auto &id : order) {
-		const auto i = ranges::find(begin, end, id.v, &ChatFilter::id);
+		const auto i = ranges::find(begin, end, id, &ChatFilter::id);
 		Assert(i != end);
 		if (i != begin) {
 			changed = true;
@@ -844,18 +884,13 @@ const ChatFilter &ChatFilters::applyUpdatedPinned(
 	const auto i = ranges::find(_list, id, &ChatFilter::id);
 	Assert(i != end(_list));
 
-	const auto limit = _owner->pinnedChatsLimit(id);
 	auto always = i->always();
 	auto pinned = std::vector<not_null<History*>>();
 	pinned.reserve(dialogs.size());
 	for (const auto &row : dialogs) {
 		if (const auto history = row.history()) {
-			if (always.contains(history)) {
-				pinned.push_back(history);
-			} else if (always.size() < limit) {
-				always.insert(history);
-				pinned.push_back(history);
-			}
+			always.insert(history);
+			pinned.push_back(history);
 		}
 	}
 	set(ChatFilter(
@@ -879,16 +914,18 @@ void ChatFilters::saveOrder(
 	const auto api = &_owner->session().api();
 	api->request(_saveOrderRequestId).cancel();
 
+	_local->saveOrder(order);
+	if (applyOrder(order)) {
+		_listChanged.fire({});
+	}
+
 	auto ids = QVector<MTPint>();
 	ids.reserve(order.size());
-	for (const auto id : order) {
+	for (const auto id : _local->serverOrder(order)) {
 		ids.push_back(MTP_int(id));
 	}
-	const auto wrapped = MTP_vector<MTPint>(ids);
-
-	apply(MTP_updateDialogFilterOrder(wrapped));
 	_saveOrderRequestId = api->request(MTPmessages_UpdateDialogFiltersOrder(
-		wrapped
+		MTP_vector<MTPint>(ids)
 	)).afterRequest(_saveOrderAfterId).send();
 }
 
@@ -912,15 +949,7 @@ FilterId ChatFilters::defaultId() const {
 FilterId ChatFilters::lookupId(int index) const {
 	Expects(index >= 0 && index < _list.size());
 
-	if (_owner->session().user()->isPremium() || !_list.front().id()) {
-		return _list[index].id();
-	}
-	const auto i = ranges::find(_list, FilterId(0), &ChatFilter::id);
-	return !index
-		? FilterId()
-		: (index <= int(i - begin(_list)))
-		? _list[index - 1].id()
-		: _list[index].id();
+	return _list[index].id();
 }
 
 bool ChatFilters::loaded() const {
@@ -951,7 +980,7 @@ bool ChatFilters::loadNextExceptions(bool chatsListLoaded) {
 			< kLoadExceptionsAfter)) {
 		return false;
 	}
-	auto inputs = QVector<MTPInputDialogPeer>();
+	auto inputs = base::take(_exceptionsLeftToLoad);
 	const auto collectExceptions = [&](FilterId id) {
 		auto result = QVector<MTPInputDialogPeer>();
 		const auto i = ranges::find(_list, id, &ChatFilter::id);
@@ -969,8 +998,9 @@ bool ChatFilters::loadNextExceptions(bool chatsListLoaded) {
 	while (!_exceptionsToLoad.empty()) {
 		const auto id = _exceptionsToLoad.front();
 		const auto exceptions = collectExceptions(id);
-		if (inputs.size() + exceptions.size() > kLoadExceptionsPerRequest) {
-			Assert(!inputs.isEmpty());
+		if (!inputs.isEmpty()
+			&& (inputs.size() + exceptions.size()
+				> kLoadExceptionsPerRequest)) {
 			break;
 		}
 		_exceptionsToLoad.pop_front();
@@ -978,6 +1008,9 @@ bool ChatFilters::loadNextExceptions(bool chatsListLoaded) {
 	}
 	if (inputs.isEmpty()) {
 		return false;
+	} else if (inputs.size() > kLoadExceptionsPerRequest) {
+		_exceptionsLeftToLoad = inputs.mid(kLoadExceptionsPerRequest);
+		inputs.resize(kLoadExceptionsPerRequest);
 	}
 	const auto api = &_owner->session().api();
 	_exceptionsLoadRequestId = api->request(MTPmessages_GetPeerDialogs(

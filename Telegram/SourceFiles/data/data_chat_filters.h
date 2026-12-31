@@ -126,6 +126,8 @@ inline bool operator!=(const ChatFilter &a, const ChatFilter &b) {
 	return !(a == b);
 }
 
+class LocalFilters;
+
 struct ChatFilterLink {
 	FilterId id = 0;
 	QString url;
@@ -161,7 +163,16 @@ public:
 	void apply(const MTPUpdate &update);
 	void set(ChatFilter filter);
 	void remove(FilterId id);
-	void moveAllToFront();
+
+	// Remember locally what the server can't store.
+	// Return the request to send, if there is something for the server.
+	[[nodiscard]] auto prepareSave(const ChatFilter &filter)
+		-> std::optional<MTPmessages_UpdateDialogFilter>;
+	[[nodiscard]] auto prepareRemove(FilterId id)
+		-> std::optional<MTPmessages_UpdateDialogFilter>;
+	[[nodiscard]] FilterId chooseNewId(
+		const base::flat_set<FilterId> &used = {},
+		const base::flat_set<FilterId> &removed = {}) const;
 	[[nodiscard]] const std::vector<ChatFilter> &list() const;
 	[[nodiscard]] rpl::producer<> changed() const;
 	[[nodiscard]] rpl::producer<FilterId> isChatlistChanged() const;
@@ -227,7 +238,8 @@ private:
 
 	void load(bool force);
 	void received(const QVector<MTPDialogFilter> &list);
-	bool applyOrder(const QVector<MTPint> &order);
+	bool applyOrder(const std::vector<FilterId> &order);
+	void setTagsEnabled(bool enabledOnServer);
 	bool applyChange(ChatFilter &filter, ChatFilter &&updated);
 	void applyInsert(ChatFilter filter, int position);
 	void applyRemove(int position);
@@ -236,6 +248,7 @@ private:
 	void loadMoreChatsList(FilterId id);
 
 	const not_null<Session*> _owner;
+	const std::unique_ptr<LocalFilters> _local;
 
 	std::vector<ChatFilter> _list;
 	base::flat_map<FilterId, std::unique_ptr<Dialogs::MainList>> _chatsLists;
@@ -257,6 +270,7 @@ private:
 	rpl::variable<bool> _tagsEnabled = false;
 
 	std::deque<FilterId> _exceptionsToLoad;
+	QVector<MTPInputDialogPeer> _exceptionsLeftToLoad;
 	mtpRequestId _exceptionsLoadRequestId = 0;
 
 	base::flat_map<FilterId, std::vector<ChatFilterLink>> _chatlistLinks;

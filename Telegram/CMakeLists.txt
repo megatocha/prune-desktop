@@ -887,6 +887,8 @@ PRIVATE
     data/data_groups.h
     data/data_histories.cpp
     data/data_histories.h
+    data/data_local_extras.cpp
+    data/data_local_extras.h
     data/data_history_messages.cpp
     data/data_history_messages.h
     data/data_lastseen_status.h

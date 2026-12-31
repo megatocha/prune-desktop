@@ -369,10 +369,6 @@ void FiltersMenu::refresh() {
 		return;
 	}
 	const auto oldTop = _scroll.scrollTop();
-	const auto reorderAll = premium();
-	if (!reorderAll) {
-		filters->moveAllToFront();
-	}
 	if (!_list) {
 		setupList();
 	}
@@ -380,15 +376,11 @@ void FiltersMenu::refresh() {
 	_reorder->finishReordering();
 
 	_reorder->clearPinnedIntervals();
-	const auto maxLimit = (reorderAll ? 1 : 0)
+	const auto premiumFrom = 1
 		+ Data::PremiumLimits(&_session->session()).dialogFiltersCurrent();
-	const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit;
-	if (!reorderAll) {
-		_reorder->addPinnedInterval(0, 1);
-	}
 	_reorder->addPinnedInterval(
 		premiumFrom,
-		std::max(1, int(filters->list().size()) - maxLimit));
+		std::max(1, int(filters->list().size()) - premiumFrom));
 
 	// Remember which folder holds keyboard focus so the roving Tab-stop can be
 	// re-established on its replacement after the rebuild: the new buttons are
@@ -560,10 +552,6 @@ void FiltersMenu::destroyFavorite() {
 			_favorite = nullptr;
 		}
 	});
-}
-
-bool FiltersMenu::premium() const {
-	return _session->session().user()->isPremium();
 }
 
 Ui::ChatsFiltersTabsMode FiltersMenu::tabsMode() const {

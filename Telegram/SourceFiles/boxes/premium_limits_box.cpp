@@ -968,51 +968,6 @@ void ForumPinsLimitBox(
 		{ current, current, current * 2, &st::premiumIconPins });
 }
 
-void ShowPinsLimit(
-		not_null<Window::SessionController*> controller) {
-	const auto session = &controller->session();
-	ShowLimit(
-		controller,
-		Box(PinsLimitBox, session),
-		tr::lng_filter_pin_limit1,
-		Data::PremiumLimits(session).dialogsPinnedDefault(),
-		u"dialog_pinned"_q);
-}
-
-void ShowFolderPinsLimit(
-		not_null<Window::SessionController*> controller) {
-	const auto session = &controller->session();
-	ShowLimit(
-		controller,
-		Box(FolderPinsLimitBox, session),
-		tr::lng_filter_pin_limit1,
-		Data::PremiumLimits(session).dialogsFolderPinnedDefault(),
-		u"dialogs_folder_pinned"_q);
-}
-
-void ShowFilterPinsLimit(
-		not_null<Window::SessionController*> controller,
-		FilterId filterId) {
-	const auto session = &controller->session();
-	ShowLimit(
-		controller,
-		Box(FilterPinsLimitBox, session, filterId),
-		tr::lng_filter_pin_limit1,
-		Data::PremiumLimits(session).dialogFiltersChatsDefault(),
-		u"dialog_filters_pinned"_q);
-}
-
-void ShowSublistsPinsLimit(
-		not_null<Window::SessionController*> controller) {
-	const auto session = &controller->session();
-	ShowLimit(
-		controller,
-		Box(SublistsPinsLimitBox, session),
-		tr::lng_filter_pin_limit1,
-		Data::PremiumLimits(session).savedSublistsPinnedDefault(),
-		u"saved_dialog_pinned"_q);
-}
-
 void ShowFiltersLimit(
 		not_null<Window::SessionController*> controller,
 		std::optional<int> filtersCountOverride) {

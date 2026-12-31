@@ -63,6 +63,7 @@ class EmojiStatuses;
 class ForumIcons;
 class AiComposeTones;
 class ChatFilters;
+class LocalPins;
 class CloudThemes;
 class Streaming;
 class MediaRotation;
@@ -196,6 +197,9 @@ public:
 	}
 	[[nodiscard]] ChatFilters &chatsFilters() const {
 		return *_chatsFilters;
+	}
+	[[nodiscard]] LocalPins &localPins() const {
+		return *_localPins;
 	}
 	[[nodiscard]] ShortcutMessages &shortcutMessages() const {
 		return *_shortcutMessages;
@@ -542,14 +546,8 @@ public:
 		std::optional<int> count = std::nullopt);
 
 	[[nodiscard]] bool pinnedCanPin(not_null<Dialogs::Entry*> entry) const;
-	[[nodiscard]] bool pinnedCanPin(
-		FilterId filterId,
-		not_null<History*> history) const;
-	[[nodiscard]] int pinnedChatsLimit(Folder *folder) const;
-	[[nodiscard]] int pinnedChatsLimit(FilterId filterId) const;
+	[[nodiscard]] bool pinnedCanSync(not_null<Dialogs::Entry*> entry) const;
 	[[nodiscard]] int pinnedChatsLimit(not_null<Forum*> forum) const;
-	[[nodiscard]] int pinnedChatsLimit(
-		not_null<SavedMessages*> saved) const;
 	[[nodiscard]] rpl::producer<int> maxPinnedChatsLimitValue(
 		Folder *folder) const;
 	[[nodiscard]] rpl::producer<int> maxPinnedChatsLimitValue(
@@ -1438,6 +1436,7 @@ private:
 	Groups _groups;
 	const std::unique_ptr<AiComposeTones> _aiComposeTones;
 	const std::unique_ptr<ChatFilters> _chatsFilters;
+	const std::unique_ptr<LocalPins> _localPins;
 	const std::unique_ptr<CloudThemes> _cloudThemes;
 	const std::unique_ptr<SendActionManager> _sendActionManager;
 	const std::unique_ptr<Streaming> _streaming;

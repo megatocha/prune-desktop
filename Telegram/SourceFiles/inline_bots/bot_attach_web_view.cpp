@@ -568,7 +568,7 @@ bool CheckEmojiStatusPremium(not_null<UserData*> bot) {
 	const auto window = ChatHelpers::ResolveWindowDefault()(
 		&bot->session());
 	if (window) {
-		ShowPremiumHintAtTop(
+		ShowPremiumToast(
 			window->uiShow(),
 			PremiumFeature::EmojiStatus);
 		window->window().activate();

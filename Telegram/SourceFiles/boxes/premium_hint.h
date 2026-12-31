@@ -17,8 +17,9 @@ struct PremiumHintArgs {
 	std::shared_ptr<ChatHelpers::Show> show;
 	Fn<void()> more;
 	TextWithEntities text; // Default is "Available with Premium".
+	QString title; // Is shown only in the toast.
 	QRect globalArea; // Default is the mouse cursor position.
-	bool top = false; // For those not caused by a click.
+	bool toast = false; // For those not caused by a click.
 };
 
 void ShowPremiumHint(PremiumHintArgs &&args);
@@ -29,6 +30,6 @@ void ShowPremiumHint(
 void ShowPremiumHint(
 	std::shared_ptr<ChatHelpers::Show> show,
 	const QString &ref);
-void ShowPremiumHintAtTop(
+void ShowPremiumToast(
 	std::shared_ptr<ChatHelpers::Show> show,
 	PremiumFeature feature);

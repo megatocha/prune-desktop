@@ -54,6 +54,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/unixtime.h"
 #include "boxes/add_contact_box.h"
 #include "boxes/premium_hint.h"
+#include "boxes/premium_preview_box.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/sticker_set_box.h"
 #include "chat_helpers/compose/compose_show.h"
@@ -77,6 +78,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_forum.h"
 #include "data/data_forum_topic.h"
 #include "data/data_histories.h"
+#include "data/data_local_extras.h"
 #include "data/data_history_messages.h"
 #include "data/data_media_types.h"
 #include "data/data_message_reaction_id.h"
@@ -501,7 +503,12 @@ void ApiWrap::checkFilterInvite(
 }
 
 void ApiWrap::savePinnedOrder(Data::Folder *folder) {
-	const auto &order = _session->data().pinnedChatsOrder(folder);
+	auto &localPins = _session->data().localPins();
+	localPins.saveOrder(folder);
+	auto order = _session->data().pinnedChatsOrder(folder);
+	order.erase(ranges::remove_if(order, [&](const Dialogs::Key &key) {
+		return localPins.contains(key);
+	}), end(order));
 	const auto input = [](Dialogs::Key key) {
 		if (const auto history = key.history()) {
 			if (const auto channel = history->peer->asChannel()
@@ -554,7 +561,12 @@ void ApiWrap::savePinnedOrder(not_null<Data::SavedMessages*> saved) {
 	if (saved->parentChat()) {
 		return;
 	}
-	const auto &order = _session->data().pinnedChatsOrder(saved);
+	auto &localPins = _session->data().localPins();
+	localPins.saveOrder(saved);
+	auto order = _session->data().pinnedChatsOrder(saved);
+	order.erase(ranges::remove_if(order, [&](const Dialogs::Key &key) {
+		return localPins.contains(key);
+	}), end(order));
 	const auto input = [](Dialogs::Key key) {
 		if (const auto sublist = key.sublist()) {
 			return MTP_inputDialogPeer(sublist->sublistPeer()->input());
@@ -718,7 +730,8 @@ void ApiWrap::sendMessageFail(
 				.more = [=] {
 					Settings::ShowPremium(window, u"premium_stickers"_q);
 				},
-				.top = true,
+				.title = PremiumFeatureTitle(PremiumFeature::Stickers),
+				.toast = true,
 			});
 		}
 	} else if (error == u"SCHEDULE_TOO_MUCH"_q) {
@@ -1300,6 +1313,7 @@ mtpRequestId ApiWrap::sendPinnedDialogsRequest(
 				folder,
 				data.vmessages().v,
 				data.vdialogs().v);
+			_session->data().localPins().restore(folder);
 			_session->data().chatsListChanged(folder);
 			_session->data().notifyPinnedDialogsOrderUpdated();
 			if (!folder

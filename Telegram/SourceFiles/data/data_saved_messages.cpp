@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_channel.h"
 #include "data/data_compose_stash.h"
 #include "data/data_histories.h"
+#include "data/data_local_extras.h"
 #include "data/data_saved_sublist.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
@@ -445,7 +446,8 @@ SavedMessages::ApplyResult SavedMessages::applyReceivedSublists(
 		for (const auto &[peer, holder] : _sublists) {
 			const auto entry = holder.get();
 			if (entry->isPinnedDialog(FilterId())
-				&& !serverPinnedPeers.contains(peer)) {
+				&& !serverPinnedPeers.contains(peer)
+				&& !_owner->localPins().contains(entry)) {
 				if (!entry->parentChat() && !entry->chatListMessage()) {
 					entry->setRestorePinnedWhenNonEmpty(true);
 				}
@@ -453,6 +455,7 @@ SavedMessages::ApplyResult SavedMessages::applyReceivedSublists(
 			}
 			entry->updateChatListExistence();
 		}
+		_owner->localPins().restore(this);
 	} else if (!lastValid) {
 		LOG(("API Error: Unknown message in the end of a slice."));
 		result.allLoaded = true;
@@ -498,6 +501,10 @@ void SavedMessages::apply(const MTPDupdatePinnedSavedDialogs &update) {
 		loadPinned();
 	} else {
 		_chatsList.pinned()->applyList(this, order);
+		for (const auto &key : base::duplicate(_chatsList.pinned()->order())) {
+			_owner->localPins().remove(key);
+		}
+		_owner->localPins().restore(this);
 		_owner->notifyPinnedDialogsOrderUpdated();
 	}
 }

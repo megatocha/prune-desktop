@@ -150,10 +150,8 @@ void ShowFiltersListMenu(
 		parent,
 		st::popupMenuWithIcons);
 
-	const auto reorderAll = session->user()->isPremium();
-	const auto maxLimit = (reorderAll ? 1 : 0)
+	const auto premiumFrom = 1
 		+ Data::PremiumLimits(session).dialogFiltersCurrent();
-	const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit;
 
 	for (auto i = 0; i < list.size(); ++i) {
 		const auto title = list[i].title();
@@ -384,10 +382,6 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 		if ((list.size() <= 1 && !slider->width()) || state->ignoreRefresh) {
 			return;
 		}
-		const auto reorderAll = session->user()->isPremium();
-		if (!reorderAll) {
-			session->data().chatsFilters().moveAllToFront();
-		}
 		const auto context = Core::TextContext({ .session = session });
 		const auto paused = [=] {
 			return On(PowerSaving::kEmojiChat)
@@ -443,20 +437,16 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 				context,
 				paused);
 		slider->setSectionIcons(std::move(icons));
-		const auto maxLimit = (reorderAll ? 1 : 0)
+		const auto premiumFrom = 1
 			+ Data::PremiumLimits(session).dialogFiltersCurrent();
-		const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit;
 		slider->setLockedFrom((premiumFrom >= list.size())
 			? 0
 			: premiumFrom);
 		if (state->reorder) {
 			state->reorder->clearPinnedIntervals();
-			if (!reorderAll) {
-				state->reorder->addPinnedInterval(0, 1);
-			}
 			state->reorder->addPinnedInterval(
 				premiumFrom,
-				std::max(1, int(list.size()) - maxLimit));
+				std::max(1, int(list.size()) - premiumFrom));
 		}
 		const auto orderChanged = [=](
 				const std::vector<Data::ChatFilter> &list) {

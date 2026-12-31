@@ -24,10 +24,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/stickers/data_custom_emoji.h"
 #include "data/stickers/data_stickers.h"
 #include "data/data_chat_filters.h"
+#include "data/data_local_extras.h"
 #include "data/data_document.h"
 #include "data/data_peer.h"
 #include "data/data_peer_values.h" // Data::AmPremiumValue.
-#include "data/data_premium_limits.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "history/history.h"
@@ -142,12 +142,6 @@ void EditExceptions(
 	const auto include = (options & Flag::Contacts) != Flags(0);
 	const auto rules = data->current();
 	const auto session = &window->session();
-	const auto limit = Data::PremiumLimits(
-		session
-	).dialogFiltersChatsCurrent();
-	const auto showLimitReached = [=] {
-		ShowFilterChatsLimit(window, limit, include);
-	};
 	auto controller = std::make_unique<EditFilterChatsListController>(
 		session,
 		(include
@@ -156,8 +150,8 @@ void EditExceptions(
 		options,
 		rules.flags() & options,
 		include ? rules.always() : rules.never(),
-		limit,
-		showLimitReached);
+		0,
+		nullptr);
 	const auto rawController = controller.get();
 	auto initBox = [=](not_null<PeerListBox*> box) {
 		box->setCloseByOutsideClick(false);
@@ -848,17 +842,10 @@ void EditFilterBox(
 		const auto session = &window->session();
 
 		wrap->toggleOn(
-			rpl::combine(
-				session->premiumPossibleValue(),
-				session->data().chatsFilters().tagsEnabledValue(),
-				Data::AmPremiumValue(session)
-			) | rpl::map([=] (bool possible, bool tagsEnabled, bool premium) {
-				return possible && (tagsEnabled || !premium);
-			}),
+			session->data().chatsFilters().tagsEnabledValue(),
 			anim::type::instant);
 
 		const auto &padding = st::defaultSubsectionTitlePadding;
-		const auto isPremium = session->premium();
 		const auto titleWrap = colors->add(
 			object_ptr<Ui::FixedHeightWidget>(
 				colors,
@@ -947,9 +934,7 @@ void EditFilterBox(
 			const auto button = Ui::CreateChild<UserpicBuilder::CircleButton>(
 				line);
 			button->resize(side, side);
-			const auto progress = isPremium
-				? (state->colorIndex.current() == i)
-				: (i == kNoTag);
+			const auto progress = (state->colorIndex.current() == i);
 			button->setSelectedProgress(progress);
 			const auto color = palette(i);
 			button->setBrush(color);
@@ -990,11 +975,6 @@ void EditFilterBox(
 				}
 				state->colorIndex = now;
 			});
-			if (!session->premium()) {
-				button->setClickedCallback([w = window] {
-					ShowPremiumHint(w->uiShow(), PremiumFeature::FilterTags);
-				});
-			}
 		}
 		line->sizeValue() | rpl::on_next([=](const QSize &size) {
 			const auto count = int(buttons.size());
@@ -1012,12 +992,10 @@ void EditFilterBox(
 			icon->resize(side, side);
 			icon->paintRequest() | rpl::on_next([=] {
 				auto p = QPainter(icon);
-				(session->premium()
-					? st::windowFilterSmallRemove.icon
-					: st::historySendDisabledIcon).paintInCenter(
-						p,
-						QRectF(icon->rect()),
-						st::historyPeerUserpicFg->c);
+				st::windowFilterSmallRemove.icon.paintInCenter(
+					p,
+					QRectF(icon->rect()),
+					st::historyPeerUserpicFg->c);
 			}, icon->lifetime());
 			icon->setAttribute(Qt::WA_TransparentForMouseEvents);
 			last->setBrush(st::historyPeerArchiveUserpicBg);
@@ -1113,6 +1091,10 @@ void EditFilterBox(
 			// Comparison of ChatFilter-s don't take id into account!
 			data->force_assign(updated);
 			const auto id = updated.id();
+			if (Data::LocalFilters::IsLocal(id)) {
+				window->showToast(tr::lng_cant_do_this(tr::now));
+				return;
+			}
 			state->links = owner->chatsFilters().chatlistLinks(id);
 			ExportFilterLink(id, shared, crl::guard(box, [=](
 					Data::ChatFilterLink link) {
@@ -1203,16 +1185,11 @@ void EditExistingFilter(
 	const auto doneCallback = [=](const Data::ChatFilter &result) {
 		Expects(id == result.id());
 
-		const auto tl = result.tl();
-		session->data().chatsFilters().apply(MTP_updateDialogFilter(
-			MTP_flags(MTPDupdateDialogFilter::Flag::f_filter),
-			MTP_int(id),
-			tl));
-		session->api().request(MTPmessages_UpdateDialogFilter(
-			MTP_flags(MTPmessages_UpdateDialogFilter::Flag::f_filter),
-			MTP_int(id),
-			tl
-		)).send();
+		auto &filters = session->data().chatsFilters();
+		filters.set(result);
+		if (auto request = filters.prepareSave(result)) {
+			session->api().request(std::move(*request)).send();
+		}
 	};
 	const auto saveAnd = [=](
 			const Data::ChatFilter &data,

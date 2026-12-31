@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_game.h"
 #include "data/data_group_call.h"
 #include "data/data_histories.h"
+#include "data/data_local_extras.h"
 #include "data/data_media_rotation.h"
 #include "data/data_message_reactions.h"
 #include "data/data_peer_values.h"
@@ -130,6 +131,7 @@ namespace {
 constexpr auto kNextForUpgradeGiftTimeout = 5 * crl::time(1000);
 constexpr auto kMaxServiceNotificationMessageSize = 4096;
 constexpr auto kUnloadHeavyPartsPages = 2;
+constexpr auto kNoPinsLimit = std::numeric_limits<int>::max();
 
 using ViewElement = HistoryView::Element;
 
@@ -367,6 +369,7 @@ Session::Session(not_null<Main::Session*> session)
 , _groups(this)
 , _aiComposeTones(std::make_unique<AiComposeTones>(session))
 , _chatsFilters(std::make_unique<ChatFilters>(this))
+, _localPins(std::make_unique<LocalPins>(this))
 , _cloudThemes(std::make_unique<CloudThemes>(session))
 , _sendActionManager(std::make_unique<SendActionManager>())
 , _streaming(std::make_unique<Streaming>(this))
@@ -2876,6 +2879,9 @@ void Session::setChatPinned(
 		bool pinned) {
 	Expects(key.entry()->folderKnown());
 
+	if (!filterId) {
+		_localPins->remove(key);
+	}
 	const auto list = (filterId
 		? chatsFilters().chatsList(filterId)
 		: chatsListFor(key.entry()))->pinned();
@@ -2888,7 +2894,10 @@ void Session::setPinnedFromEntryList(Dialogs::Key key, bool pinned) {
 
 	const auto list = chatsListFor(key.entry())->pinned();
 	if (pinned) {
+		_localPins->remove(key);
 		list->addPinned(key);
+	} else if (_localPins->contains(key)) {
+		_localPins->restoreFor(key);
 	} else {
 		list->setPinned(key, false);
 	}
@@ -2916,7 +2925,12 @@ void Session::applyPinnedChats(
 			}
 		});
 	}
-	chatsList(folder)->pinned()->applyList(this, list);
+	const auto pinned = chatsList(folder)->pinned();
+	pinned->applyList(this, list);
+	for (const auto &key : base::duplicate(pinned->order())) {
+		_localPins->remove(key);
+	}
+	_localPins->restore(folder);
 	notifyPinnedDialogsOrderUpdated();
 }
 
@@ -3005,43 +3019,31 @@ void Session::checkPinnedCommunityLoaded(not_null<ChannelData*> channel) {
 }
 
 bool Session::pinnedCanPin(not_null<Dialogs::Entry*> entry) const {
-	if ([[maybe_unused]] const auto sublist = entry->asSublist()) {
-		if (sublist->parentChat()) {
-			return false;
-		}
-		const auto saved = &savedMessages();
-		return pinnedChatsOrder(saved).size() < pinnedChatsLimit(saved);
+	if (const auto sublist = entry->asSublist()) {
+		return !sublist->parentChat();
 	} else if (const auto topic = entry->asTopic()) {
 		const auto forum = topic->forum();
 		return pinnedChatsOrder(forum).size() < pinnedChatsLimit(forum);
-	} else {
-		const auto folder = entry->folder();
-		return pinnedChatsOrder(folder).size() < pinnedChatsLimit(folder);
 	}
+	return true;
 }
 
-bool Session::pinnedCanPin(
-		FilterId filterId,
-		not_null<History*> history) const {
-	Expects(filterId != 0);
-
-	const auto &list = chatsFilters().list();
-	const auto i = ranges::find(list, filterId, &Data::ChatFilter::id);
-	return (i == end(list))
-		|| (i->always().contains(history))
-		|| (i->always().size() < pinnedChatsLimit(filterId));
-}
-
-int Session::pinnedChatsLimit(Data::Folder *folder) const {
+bool Session::pinnedCanSync(not_null<Dialogs::Entry*> entry) const {
 	const auto limits = Data::PremiumLimits(_session);
-	return folder
-		? limits.dialogsFolderPinnedCurrent()
-		: limits.dialogsPinnedCurrent();
-}
-
-int Session::pinnedChatsLimit(FilterId filterId) const {
-	const auto limits = Data::PremiumLimits(_session);
-	return limits.dialogFiltersChatsCurrent();
+	const auto sublist = entry->asSublist();
+	const auto folder = sublist ? nullptr : entry->folder();
+	const auto limit = sublist
+		? limits.savedSublistsPinnedSynced()
+		: folder
+		? limits.dialogsFolderPinnedSynced()
+		: limits.dialogsPinnedSynced();
+	const auto &order = sublist
+		? pinnedChatsOrder(&savedMessages())
+		: pinnedChatsOrder(folder);
+	const auto synced = ranges::count_if(order, [&](const Dialogs::Key &key) {
+		return (key.entry() != entry) && !_localPins->contains(key);
+	});
+	return (synced < limit);
 }
 
 int Session::pinnedChatsLimit(not_null<Data::Forum*> forum) const {
@@ -3049,38 +3051,14 @@ int Session::pinnedChatsLimit(not_null<Data::Forum*> forum) const {
 	return limits.topicsPinnedCurrent();
 }
 
-int Session::pinnedChatsLimit(not_null<Data::SavedMessages*> saved) const {
-	if (saved->parentChat()) {
-		return 0;
-	}
-	const auto limits = Data::PremiumLimits(_session);
-	return limits.savedSublistsPinnedCurrent();
-}
-
 rpl::producer<int> Session::maxPinnedChatsLimitValue(
 		Data::Folder *folder) const {
-	// Premium limit from appconfig.
-	// We always use premium limit in the MainList limit producer,
-	// because it slices the list to that limit. We don't want to slice
-	// premium-ly added chats from the pinned list because of sync issues.
-	return _session->appConfig().value(
-	) | rpl::map([folder, limits = Data::PremiumLimits(_session)] {
-		return folder
-			? limits.dialogsFolderPinnedPremium()
-			: limits.dialogsPinnedPremium();
-	});
+	return rpl::single(kNoPinsLimit);
 }
 
 rpl::producer<int> Session::maxPinnedChatsLimitValue(
 		FilterId filterId) const {
-	// Premium limit from appconfig.
-	// We always use premium limit in the MainList limit producer,
-	// because it slices the list to that limit. We don't want to slice
-	// premium-ly added chats from the pinned list because of sync issues.
-	return _session->appConfig().value(
-	) | rpl::map([limits = Data::PremiumLimits(_session)] {
-		return limits.dialogFiltersChatsPremium();
-	});
+	return rpl::single(kNoPinsLimit);
 }
 
 rpl::producer<int> Session::maxPinnedChatsLimitValue(
@@ -3093,17 +3071,7 @@ rpl::producer<int> Session::maxPinnedChatsLimitValue(
 
 rpl::producer<int> Session::maxPinnedChatsLimitValue(
 		not_null<SavedMessages*> saved) const {
-	if (saved->parentChat()) {
-		return rpl::single(0);
-	}
-	// Premium limit from appconfig.
-	// We always use premium limit in the MainList limit producer,
-	// because it slices the list to that limit. We don't want to slice
-	// premium-ly added chats from the pinned list because of sync issues.
-	return _session->appConfig().value(
-	) | rpl::map([limits = Data::PremiumLimits(_session)] {
-		return limits.savedSublistsPinnedPremium();
-	});
+	return rpl::single(saved->parentChat() ? 0 : kNoPinsLimit);
 }
 
 int Session::groupFreeTranscribeLevel() const {
